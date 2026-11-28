@@ -12,17 +12,34 @@ export type FxEvent =
   | { kind: 'emote'; id: string; from: string; emoji: string }
   | { kind: 'nudge'; id: string; from: string; to: string }
   | { kind: 'showme'; id: string; from: string; to: string; hand: number }
-  | { kind: 'sound'; id: string; from: string; path: string; label: string };
+  | { kind: 'sound'; id: string; from: string; path: string; label: string }
+  // "שותה לך את הכסף עם קשית": כוס ענקית על מי שהפסיד, והז׳טונים שלו נשאבים במקש אל מי ששותה
+  | { kind: 'sip'; id: string; from: string; to: string };
 
 type FxInput =
   | { kind: 'throw'; to: string; item: string }
   | { kind: 'emote'; emoji: string }
   | { kind: 'nudge'; to: string }
   | { kind: 'showme'; to: string; hand: number }
-  | { kind: 'sound'; path: string; label: string };
+  | { kind: 'sound'; path: string; label: string }
+  | { kind: 'sip'; to: string };
 
-export const THROWABLES = ['🍅', '🍺', '🌹', '💩', '🥚', '🔥', '💋', '🎂', '💸', '🧻'];
-export const EMOTES = ['😂', '😎', '🤯', '😭', '🤑', '🙏', '👏', '🔥', '🤡', '😴', '🫡', '🥶'];
+// רק אימוג׳י ישנים מספיק (עד 2019) - כדי שיופיעו גם בטלפונים עם אנדרואיד 10
+export const THROWABLES = ['🍅', '🥚', '🍺', '🍉', '🥙', '🐟', '🧦', '💩', '🧻', '🌹', '💋', '🎂', '💸', '🔥', '💐'];
+export const EMOTES = ['😂', '🗿', '🐟', '🦈', '🥤', '🤥', '🐔', '🧂', '🍿', '😤', '🍀', '💀', '🤯', '😭', '🤑', '🙏', '👏', '🔥', '🤡', '😴', '🥶', '😎', '🙄', '👑'];
+// כיתוב קטן לאימוג׳י של פוקר, שכולם יבינו מה התכוונו
+export const EMOTE_CAPS: Record<string, [string, string]> = {
+  '🗿': ['פוקר פייס', 'Poker face'],
+  '🐟': ['דג', 'Fish'],
+  '🦈': ['כריש', 'Shark'],
+  '🥤': ['קשית', 'Straw'],
+  '🤥': ['בלוף', 'Bluff'],
+  '🐔': ['צ׳יקן', 'Chicken'],
+  '🧂': ['מלוח', 'Salty'],
+  '🍿': ['פופקורן', 'Popcorn'],
+  '😤': ['טילט', 'Tilt'],
+  '🍀': ['מזל', 'Luck'],
+};
 
 export function useRoomFx(roomId: string, myId: string) {
   const [events, setEvents] = useState<FxEvent[]>([]);
@@ -45,7 +62,15 @@ export function useRoomFx(roomId: string, myId: string) {
         sfx.whoosh(seatPan(e.from), seatPan(e.to));
         setTimeout(() => sfx.splat(e.item, seatPan(e.to)), 650);
         if (e.to === myId) setTimeout(() => vibrate(60), 650);
-      } else if (e.kind === 'emote') sfx.pop(seatPan(e.from));
+      } else if (e.kind === 'sip') {
+        sfx.slurp(seatPan(e.to), seatPan(e.from));
+        setTimeout(() => sfx.chips(4, seatPan(e.from)), 1500);
+        if (e.to === myId) vibrate([30, 40, 30, 40, 30, 40, 30, 40, 160]);
+        else if (e.from === myId) setTimeout(() => vibrate([40, 30, 80]), 1500);
+      } else if (e.kind === 'emote') {
+        if (e.emoji === '🥤') sfx.slurp(seatPan(e.from), seatPan(e.from), 0.6);
+        else sfx.pop(seatPan(e.from));
+      }
       else if (e.kind === 'nudge' && e.to === myId) {
         sfx.nudge();
         vibrate([80, 60, 80, 60, 80]);

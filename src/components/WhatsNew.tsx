@@ -1,14 +1,30 @@
 // "מה חדש" - נפתח פעם אחת אחרי עדכון גדול, כדי שהחברים יגלו את השדרוגים
 import { useState } from 'react';
-import { Tv, Share2, Camera, Award, Bot, Eye, Mic, Phone, Volume2, Armchair, Trophy, MessagesSquare, BellRing, type LucideIcon } from 'lucide-react';
+import { Tv, Share2, Camera, Award, Bot, Eye, Mic, Phone, Volume2, Armchair, Trophy, MessagesSquare, BellRing, ListChecks, Smile, type LucideIcon } from 'lucide-react';
 import { Sheet } from './ui';
 import { useI18n } from '../lib/i18n';
 
 const KEY = 'kj-news';
-const VERSION = '2026-11-28c';
+const VERSION = '2026-11-29';
 
 // v = באיזה עדכון הפריט נוסף. מי שכבר ראה עדכון קודם רואה רק את מה שנוסף אחריו
 const ITEMS: { v: string; icon: LucideIcon; he: string; en: string; heSub: string; enSub: string; photo?: boolean }[] = [
+  {
+    v: '2026-11-29',
+    icon: ListChecks,
+    he: 'משחקים מהר יותר',
+    en: 'Faster play',
+    heSub: 'כשעוד לא תורך אפשר לבחור מראש צ׳ק/פולד, צ׳ק או קול, או קול לכל סכום, וזה נשלח לבד. 20 שניות לתור עם רטט ב-5 וב-3 האחרונות, וההעלאה עם פלוס ומינוס.',
+    enSub: 'Before your turn you can pre-select Check/Fold, Check or Call, or Call any, and it is sent for you. 20 seconds per turn with a buzz at 5 and 3, and raising with plus and minus.',
+  },
+  {
+    v: '2026-11-29',
+    icon: Smile,
+    he: 'שותה לך את הכסף עם קשית',
+    en: 'Drinking your money with a straw',
+    heSub: 'לקחת קופה? כפתור הקשית ליד "יד הבאה" שואב לחבר את הז׳טונים, כולל צליל. ויש אימוג׳ים חדשים: דג, כריש, פוקר פייס, בלוף ומלוח.',
+    enSub: "Took a pot? The straw button next to Next hand slurps up your friend's chips, sound included. Plus new emojis: fish, shark, poker face, bluff and salty.",
+  },
   {
     v: '2026-11-28c',
     icon: MessagesSquare,

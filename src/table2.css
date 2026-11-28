@@ -850,36 +850,91 @@ a {
   flex-direction: column;
   gap: 10px;
 }
-.pk-raise-top {
-  display: flex;
+.pk-stepper {
+  /* כמו סרגל: פחות משמאל, יותר מימין (גם בעברית) - והפלוס קרוב לאגודל */
+  direction: ltr;
+  display: grid;
+  grid-template-columns: 60px 1fr 60px;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+}
+.pk-step {
+  display: grid;
+  place-items: center;
+  height: 54px;
+  border-radius: 14px;
+  background: rgba(243, 237, 224, 0.08);
+  box-shadow:
+    inset 0 0 0 1px rgba(243, 237, 224, 0.18),
+    0 3px 8px rgba(0, 0, 0, 0.35);
+  color: var(--brass-hi);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    transform 80ms ease-out,
+    background-color 120ms;
+}
+.pk-step:active:not(:disabled) {
+  transform: scale(0.93);
+  background: rgba(201, 162, 74, 0.22);
+}
+.pk-step:disabled {
+  opacity: 0.32;
 }
 .pk-raise-amt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  line-height: 1;
+}
+.pk-raise-amt b {
   font-family: var(--num);
   font-weight: 700;
-  font-size: 30px;
+  font-size: 32px;
   color: var(--brass-hi);
-  min-width: 80px;
+  font-variant-numeric: tabular-nums;
+}
+.pk-raise-amt small {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: rgba(243, 237, 224, 0.62);
+  white-space: nowrap;
 }
 .pk-presets {
   display: flex;
-  gap: 5px;
+  gap: 6px;
 }
 .pk-presets button {
-  min-width: 44px;
-  height: 44px;
-  padding: 0 9px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 40px;
+  padding: 0 4px;
   border-radius: 10px;
   background: rgba(243, 237, 224, 0.08);
   color: var(--ivory);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 13.5px;
+  transition:
+    background-color 120ms,
+    box-shadow 120ms;
+}
+.pk-presets button.on {
+  background: rgba(201, 162, 74, 0.24);
+  box-shadow: inset 0 0 0 1.5px var(--brass);
+  color: var(--brass-hi);
 }
 .pk-presets button.allin {
   background: rgba(179, 69, 47, 0.35);
 }
+.pk-presets button.allin.on {
+  box-shadow: inset 0 0 0 1.5px #e0735a;
+  color: #ffd9cf;
+}
+
+/* סליידר (עוצמת הצלילים) */
 .pk-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -913,6 +968,111 @@ a {
   border-radius: 50%;
   background: var(--brass-hi);
   border: 3px solid var(--brass);
+}
+
+/* פעולה מראש: שלוש בחירות כשעוד לא התור שלי */
+.pk-pre {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+.pk-prebtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(243, 237, 224, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(243, 237, 224, 0.16);
+  color: rgba(243, 237, 224, 0.8);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.15;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms,
+    box-shadow 140ms,
+    color 140ms;
+}
+.pk-prebox {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px rgba(243, 237, 224, 0.42);
+}
+.pk-prelbl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.pk-prelbl small {
+  font-family: var(--num);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pk-prebtn.on {
+  background: rgba(201, 162, 74, 0.18);
+  box-shadow: inset 0 0 0 1.5px var(--brass);
+  color: var(--ivory);
+}
+.pk-prebtn.on .pk-prebox {
+  background: var(--brass);
+  box-shadow: none;
+  color: #2a1a00;
+}
+.pk-prebtn:focus-visible,
+.pk-step:focus-visible {
+  outline: 2px solid var(--brass-hi);
+  outline-offset: 2px;
+}
+/* התור הגיע והפעולה שנבחרה מראש נשלחת */
+.pk-note.pk-auto {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 56px;
+  color: var(--ivory);
+  font-weight: 600;
+}
+.pk-note.pk-auto svg {
+  color: var(--brass-hi);
+}
+.pk-note.pk-auto small {
+  margin-inline-start: 4px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(243, 237, 224, 0.55);
+}
+
+/* אחרי ניצחון: כפתור הקשית ליד "יד הבאה" */
+.pk-btnrow.with-sip {
+  display: flex;
+}
+.pk-btnrow.with-sip > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.pk-btnrow.with-sip > .kj-sip {
+  flex: 0 0 62px;
+}
+.pk-btn.kj-sip {
+  gap: 0;
+}
+.kj-sip-ic {
+  font-size: 24px;
+  line-height: 1;
+}
+.pk-btn.kj-sip small {
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 /* מאמן במצב קומפקטי */
@@ -952,6 +1112,12 @@ a {
   }
   .pk-btn {
     min-height: 50px;
+  }
+  .pk-prebtn {
+    min-height: 44px;
+  }
+  .pk-step {
+    height: 50px;
   }
 }
 

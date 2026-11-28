@@ -54,8 +54,16 @@ const DEBT_LINES: Record<Lang, string[]> = {
     "{d}, Grandma has her eye on you. ₪{a} to {c}, let's go",
   ],
 };
-async function pushTo(userIds: string[], make: (lang: Lang) => Record<string, unknown>): Promise<number> {
+async function pushTo(userIds: string[], make: (lang: Lang) => Record<string, unknown>, { evenAtTable = false } = {}): Promise<number> {
   if (!userIds.length || !(await ensureVapid())) return 0;
+  // מי שיושב עכשיו מול שולחן (האפליקציה פתוחה על המשחק) - לא מקבל התראות לטלפון באמצע המשחק
+  if (!evenAtTable) {
+    const cutoff = new Date(Date.now() - 25000).toISOString();
+    const { data: busy } = await admin.from('game_presence').select('user_id').in('user_id', userIds).not('room_id', 'is', null).gte('seen_at', cutoff);
+    const atTable = new Set((busy ?? []).map((b: { user_id: string }) => b.user_id));
+    userIds = userIds.filter((id) => !atTable.has(id));
+    if (!userIds.length) return 0;
+  }
   const [{ data: subs }, { data: profs }] = await Promise.all([
     admin.from('game_push_subs').select('endpoint, p256dh, auth, user_id').in('user_id', userIds),
     admin.from('game_profiles').select('id, lang').in('id', userIds),
@@ -195,7 +203,7 @@ function clampSettings(type: GameType, s: Record<string, unknown>) {
     const n = Number(v);
     return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.floor(n))) : d;
   };
-  const turnSeconds = num(s.turnSeconds, 45, 15, 180);
+  const turnSeconds = num(s.turnSeconds, 20, 15, 180);
   // מגבלת קניות חוזרות: null = ללא הגבלה
   const maxRebuys = s.maxRebuys === null || s.maxRebuys === undefined || s.maxRebuys === '' ? null : num(s.maxRebuys, 0, 0, 20);
   if (type === 'blackjack') {
@@ -510,7 +518,7 @@ Deno.serve(async (req) => {
         body: lang === 'he' ? 'ההתראות עובדות בטלפון הזה.' : 'Notifications work on this phone.',
         url: './',
         tag: 'test',
-      }));
+      }), { evenAtTable: true });
       console.log('testPush', userId.slice(0, 8), 'devices', devices, 'sent', sent);
       return json({ ok: true, sent, devices: devices ?? 0 });
     }

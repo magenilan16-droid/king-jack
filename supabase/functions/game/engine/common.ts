@@ -23,9 +23,9 @@ export function fail(msg: string): never {
   throw new GameError(msg);
 }
 
-export const TURN_SECONDS = 45;
+export const TURN_SECONDS = 20;
 
-// זמן תור (מילישניות) לפי הגדרת השולחן, ברירת מחדל 45 שניות
+// זמן תור (מילישניות) לפי הגדרת השולחן, ברירת מחדל 20 שניות
 export function turnMs(settings: unknown): number {
   const t = Number((settings as { turnSeconds?: number })?.turnSeconds);
   return (Number.isFinite(t) && t >= 15 && t <= 180 ? t : TURN_SECONDS) * 1000;

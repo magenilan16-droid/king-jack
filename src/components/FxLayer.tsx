@@ -1,7 +1,7 @@
 // שכבת אפקטים מעל השולחן: חפצים שעפים בין שחקנים, אימוג׳י מעל הראש ובועות צ׳אט
 // המיקום נלקח מהמסך עצמו (כל מושב מסומן ב-data-pid)
 import { useEffect, useState, type CSSProperties } from 'react';
-import type { FxEvent } from '../lib/fx';
+import { EMOTE_CAPS, type FxEvent } from '../lib/fx';
 import type { ChatMsg } from '../engine/room';
 import { chatText } from '../lib/display';
 import { getLang } from '../lib/i18n';
@@ -16,20 +16,39 @@ function centerOf(pid: string): { x: number; y: number } | null {
   return { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 40) };
 }
 
-const SPLAT: Record<string, string> = { '🍅': '💥', '🥚': '🍳', '🍺': '💦', '💩': '💨', '🎂': '🎉', '💸': '🤑', '🔥': '🔥', '🌹': '💕', '💋': '💗', '🧻': '😷' };
+const SPLAT: Record<string, string> = {
+  '🍅': '💥',
+  '🥚': '🍳',
+  '🍺': '💦',
+  '🍉': '💦',
+  '🥙': '🤤',
+  '🐟': '💦',
+  '🧦': '🤢',
+  '💩': '💨',
+  '🎂': '🎉',
+  '💸': '🤑',
+  '🔥': '🔥',
+  '🌹': '💕',
+  '💐': '💕',
+  '💋': '💗',
+  '🧻': '😷',
+};
+const SIP_CHIPS = 12;
 
 export function FxLayer({ events, chatBubble }: { events: FxEvent[]; chatBubble: ChatMsg | null }) {
-  // מזיזים מושב שזירזו אותו
+  // מזיזים מושב שזירזו אותו, ומי ששותים לו את הכסף - מתכווץ
   useEffect(() => {
     for (const e of events) {
-      if (e.kind !== 'nudge') continue;
+      if (e.kind !== 'nudge' && e.kind !== 'sip') continue;
       const el = document.querySelector(`[data-pid="${CSS.escape(e.to)}"]`);
       if (!el) continue;
-      el.classList.remove('shake');
+      const cls = e.kind === 'nudge' ? 'shake' : 'sipped';
+      el.classList.remove(cls);
       void (el as HTMLElement).offsetWidth;
-      el.classList.add('shake');
+      el.classList.add(cls);
     }
   }, [events]);
+  const en = getLang() === 'en';
 
   return (
     <div className="fx-layer" aria-hidden="true">
@@ -50,12 +69,38 @@ export function FxLayer({ events, chatBubble }: { events: FxEvent[]; chatBubble:
             </span>
           );
         }
+        if (e.kind === 'sip') {
+          const a = centerOf(e.from);
+          const b = centerOf(e.to);
+          if (!a || !b) return null;
+          // הקשית יוצאת מתוך הכוס (מעל מי שהפסיד) ונמתחת עד מי ששותה
+          const top = { x: b.x, y: b.y - 24 };
+          const len = Math.hypot(a.x - top.x, a.y - top.y);
+          const ang = Math.atan2(a.y - top.y, a.x - top.x);
+          const style = { '--x0': `${top.x}px`, '--y0': `${top.y}px`, '--x1': `${a.x}px`, '--y1': `${a.y}px` } as CSSProperties;
+          return (
+            <span key={e.id}>
+              <span className="fx-straw" style={{ left: top.x, top: top.y, width: len, rotate: `${ang}rad` }} />
+              <span className="fx-cup" style={{ left: b.x, top: b.y, '--tilt': a.x < b.x ? '-16deg' : '16deg' } as CSSProperties}>
+                🥤
+              </span>
+              {Array.from({ length: SIP_CHIPS }).map((_, i) => (
+                <span key={i} className="fx-sipchip" style={{ ...style, '--d': `${420 + i * 80}ms` } as CSSProperties} />
+              ))}
+              <span className="fx-chat fx-sipline" style={{ left: Math.min(Math.max(a.x, 100), window.innerWidth - 100), top: a.y - 34 }}>
+                {en ? 'Drinking your money with a straw' : 'שותה לך את הכסף עם קשית'}
+              </span>
+            </span>
+          );
+        }
         if (e.kind === 'emote') {
           const a = centerOf(e.from);
           if (!a) return null;
+          const cap = EMOTE_CAPS[e.emoji];
           return (
-            <span key={e.id} className="fx-emote" style={{ left: a.x, top: a.y }}>
+            <span key={e.id} className={`fx-emote ${e.emoji === '🥤' ? 'sip' : ''}`} style={{ left: a.x, top: a.y }}>
               {e.emoji}
+              {cap && <span className="fx-emote-cap">{en ? cap[1] : cap[0]}</span>}
             </span>
           );
         }

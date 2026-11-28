@@ -1,6 +1,6 @@
 // שולחן טקסס הולדם / אומהה - מסך מלא, השחקנים סביב שולחן אובלי ואני למטה
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Sparkles, Crown, Eye } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Sparkles, Crown, Eye, Check, Minus, Plus } from 'lucide-react';
 import { type HState, type HPlayer, potSize, computePots, isOmaha, potLimitTo, runoutStages, runoutTimes, runoutMs } from '../engine/holdem';
 import type { Card as C } from '../engine/cards';
 import { turnMs, MAX_STRIKES } from '../engine/common';
@@ -22,10 +22,14 @@ import { sfx, seatPan } from '../lib/sound';
 import { vibrate } from '../lib/prefs';
 import { useTween, chipBurst } from '../lib/motion';
 import { useBotKick } from '../lib/useBotKick';
+import { preActFired } from '../lib/preAct';
 import { holdemAch, ACH_ORDER } from '../lib/achievements';
 import { BigMoment, type Moment } from '../components/BigMoment';
 
 type Act = (move: Record<string, unknown>) => Promise<void>;
+
+// פעולה מראש: בוחרים לפני שמגיע התור, והיא נשלחת לבד ברגע שהוא מגיע (חוץ מהעלאה)
+type PreKind = 'checkfold' | 'check' | 'call' | 'any';
 
 function phaseLabel(ph: string, lang: Lang) {
   const he: Record<string, string> = { waiting: 'ממתינים', preflop: 'לפני הפלופ', flop: 'פלופ', turn: 'טרן', river: 'ריבר', showdown: 'סיום יד' };
@@ -68,6 +72,7 @@ export function HoldemView({
   kingId,
   showReq,
   askShow,
+  onSip,
   feltLabel,
 }: {
   s: HState;
@@ -83,6 +88,7 @@ export function HoldemView({
   kingId?: string | null;
   showReq?: { hand: number; to: string; from: string[] } | null;
   askShow?: (to: string) => void;
+  onSip?: (to: string) => void; // "שותה לך את הכסף עם קשית"
   feltLabel?: string; // מה כתוב על הבד (בשולחן של ג׳ינג׳י: ח״י בדצמבר)
 }) {
   const { tr, lang } = useI18n();
@@ -316,6 +322,50 @@ export function HoldemView({
     });
   };
 
+  // פעולה מראש. "צ׳ק" ו"קול X" מתבטלים לבד אם מישהו העלה בינתיים (שלא תשווה סכום שלא בחרת).
+  // כל הבחירות מתאפסות ברחוב חדש
+  const [pre, setPre] = useState<{ kind: PreKind; hand: number; phase: string; toCall: number } | null>(null);
+  const [autoMove, setAutoMove] = useState<string | null>(null);
+  const preFor = useRef('');
+  const canPre = running && !myTurn && !!me && me.inHand && !me.folded && !me.allIn && !me.sitOut && me.chips > 0;
+  const midKind: PreKind = toCall === 0 ? 'check' : 'call';
+  const togglePre = (kind: PreKind) => {
+    vibrate(8);
+    setPre((cur) => (cur?.kind === kind ? null : { kind, hand: s.handNo, phase: s.phase, toCall }));
+  };
+  useEffect(() => {
+    if (!myTurn) setAutoMove(null);
+  }, [myTurn]);
+  useEffect(() => {
+    if (!pre) return;
+    const exact = pre.kind === 'check' || pre.kind === 'call';
+    if (pre.hand !== s.handNo || pre.phase !== s.phase || !me || !me.inHand || me.folded || me.allIn || (exact && pre.toCall !== toCall)) {
+      setPre(null);
+      return;
+    }
+    if (!myTurn) return;
+    const key = `${s.handNo}:${s.phase}:${s.handLog?.length ?? 0}`;
+    if (preFor.current === key) return;
+    preFor.current = key;
+    const L = theme.labels;
+    const [move, label]: [{ type: string }, string] =
+      toCall === 0
+        ? [{ type: 'check' }, L.check]
+        : pre.kind === 'checkfold'
+          ? [{ type: 'fold' }, L.fold]
+          : toCall >= me.chips
+            ? [{ type: 'allin' }, L.allin]
+            : [{ type: 'call' }, `${L.call} ${fmt(toCall)}`];
+    preActFired.at = Date.now();
+    setPre(null);
+    setAutoMove(label);
+    doAct(move).catch((e) => {
+      setAutoMove(null);
+      toast((e as Error).message, 'error');
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pre, myTurn, s.handNo, s.phase, toCall, me?.inHand, me?.folded, me?.allIn]);
+
   useEffect(() => {
     prevBoard.current = { hand: s.handNo, len: board.length };
   });
@@ -358,12 +408,46 @@ export function HoldemView({
   const made = hole.length >= 2 && board.length >= 3 ? handName(bestFor(hole, board).cat, lang) : null;
   // העלאה בגודל הקופה = הקופה אחרי שמשווים, מעל ההימור הנוכחי
   const potAfterCall = pot + toCall;
-  const potPresets = [
-    { label: tr('מינ׳', 'Min'), to: minTo },
-    { label: '½', to: s.currentBet + Math.round(potAfterCall / 2) },
-    { label: '¾', to: s.currentBet + Math.round((potAfterCall * 3) / 4) },
-    { label: tr('קופה', 'Pot'), to: s.currentBet + potAfterCall },
-  ];
+  const bigB = Math.max(1, s.settings.bb);
+  // לפני הפלופ, כשעוד אף אחד לא העלה - מודדים בביג בליינדים. אחר כך - בחלקים מהקופה
+  const unopened = s.phase === 'preflop' && s.currentBet <= bigB;
+  const potPresets = unopened
+    ? [
+        { label: tr('מינ׳', 'Min'), to: minTo },
+        { label: '3BB', to: bigB * 3 },
+        { label: '4BB', to: bigB * 4 },
+        { label: tr('קופה', 'Pot'), to: s.currentBet + potAfterCall },
+      ]
+    : [
+        { label: tr('מינ׳', 'Min'), to: minTo },
+        { label: '½', to: s.currentBet + Math.round(potAfterCall / 2) },
+        { label: '¾', to: s.currentBet + Math.round((potAfterCall * 3) / 4) },
+        { label: tr('קופה', 'Pot'), to: s.currentBet + potAfterCall },
+      ];
+  const clampTo = (n: number) => Math.min(maxTo, Math.max(minTo, Math.round(n)));
+  // פלוס/מינוס: קפיצות של ביג בליינד, מיושרות לכפולות שלו (סכומים עגולים)
+  const raiseRef = useRef(raiseTo);
+  raiseRef.current = raiseTo;
+  const bump = (dir: 1 | -1, mult: number) => {
+    const cur = raiseRef.current;
+    const base = dir > 0 ? Math.floor(cur / bigB) * bigB : Math.ceil(cur / bigB) * bigB;
+    const n = clampTo(base + dir * bigB * mult);
+    if (n === cur) return;
+    raiseRef.current = n;
+    setRaiseTo(n);
+    vibrate(5);
+  };
+  const raiseAll = raiseTo >= stackTo;
+  const raiseSub = raiseAll
+    ? fmt(stackTo)
+    : me && me.bet > 0
+      ? tr(`עוד ${fmt(raiseTo - me.bet)} מהערימה`, `${fmt(raiseTo - me.bet)} more from your stack`)
+      : `${+(raiseTo / bigB).toFixed(1)}BB`;
+  // ניצחתי ביד הזאת? אפשר "לשתות עם קשית" את הכסף של מי שהפסיד הכי הרבה
+  const rec = showResult && s.lastHand && s.lastHand.no === s.handNo ? s.lastHand : null;
+  const sipVictim = rec && winnerIds.has(myId) ? rec.players.filter((x) => x.id !== myId && x.net < 0).sort((a, b) => a.net - b.net)[0] : undefined;
+  const [sippedHand, setSippedHand] = useState<number | null>(null);
+  const canSip = !!onSip && !!sipVictim && sippedHand !== s.handNo;
   // אחרי אול-אין קצר, מי שכבר פעל יכול רק להשוות או לוותר
   const canRaise = !!me && !me.acted && maxTo > s.currentBet;
 
@@ -546,7 +630,27 @@ export function HoldemView({
           </div>
         )}
 
-        {myTurn && me && (
+        {canPre && (
+          <div className="pk-pre" role="group" aria-label={tr('פעולה מראש: נשלחת לבד כשמגיע התור שלך', 'Pre-action: sent automatically when your turn comes')}>
+            <PreBtn on={pre?.kind === 'checkfold'} onClick={() => togglePre('checkfold')} label={tr('צ׳ק/פולד', 'Check/Fold')} />
+            <PreBtn
+              on={pre?.kind === midKind}
+              onClick={() => togglePre(midKind)}
+              label={toCall === 0 ? tr('צ׳ק', 'Check') : toCall >= me!.chips ? tr('אול-אין', 'All-in') : tr('קול', 'Call')}
+              amount={toCall > 0 ? fmt(Math.min(toCall, me!.chips)) : undefined}
+            />
+            <PreBtn on={pre?.kind === 'any'} onClick={() => togglePre('any')} label={tr('קול לכל סכום', 'Call any')} />
+          </div>
+        )}
+
+        {myTurn && me && autoMove && (
+          <div className="pk-note pk-auto" role="status">
+            <Check size={16} strokeWidth={3} aria-hidden="true" /> {autoMove}
+            <small>{tr('נבחר מראש', 'Pre-selected')}</small>
+          </div>
+        )}
+
+        {myTurn && me && !autoMove && (
           <>
             <TurnBar deadline={s.turnDeadline} total={total} roomId={roomId} mine />
             <div className="pk-hintrow">
@@ -555,32 +659,49 @@ export function HoldemView({
             </div>
             {raiseOpen ? (
               <div className="pk-raise">
-                <div className="pk-raise-top">
-                  <span className="pk-raise-amt">{raiseTo >= stackTo ? tr('אול-אין', 'All-in') : fmt(raiseTo)}</span>
-                  <div className="pk-presets">
-                    {potPresets.map((pp) => (
-                      <button key={pp.label} onClick={() => setRaiseTo(Math.min(maxTo, Math.max(minTo, pp.to)))}>
+                <div className="pk-stepper">
+                  <HoldBtn label={tr(`פחות (${fmt(bigB)})`, `Less (${fmt(bigB)})`)} disabled={raiseTo <= minTo} onStep={(m) => bump(-1, m)}>
+                    <Minus size={26} strokeWidth={2.6} />
+                  </HoldBtn>
+                  <div className="pk-raise-amt" aria-live="polite">
+                    <b>{raiseAll ? tr('אול-אין', 'All-in') : fmt(raiseTo)}</b>
+                    <small dir="auto">{raiseSub}</small>
+                  </div>
+                  <HoldBtn label={tr(`יותר (${fmt(bigB)})`, `More (${fmt(bigB)})`)} disabled={raiseTo >= maxTo} onStep={(m) => bump(1, m)}>
+                    <Plus size={26} strokeWidth={2.6} />
+                  </HoldBtn>
+                </div>
+                <div className="pk-presets">
+                  {potPresets.map((pp) => {
+                    const v = clampTo(pp.to);
+                    return (
+                      <button
+                        key={pp.label}
+                        className={v === raiseTo ? 'on' : ''}
+                        aria-pressed={v === raiseTo}
+                        onClick={() => {
+                          setRaiseTo(v);
+                          vibrate(6);
+                        }}
+                      >
                         {pp.label}
                       </button>
-                    ))}
-                    {/* באומהה הכפתור "קופה" הוא כבר המקסימום */}
-                    {!omaha && (
-                      <button className="allin" onClick={() => setRaiseTo(maxTo)}>
-                        {tr('הכל', 'All')}
-                      </button>
-                    )}
-                  </div>
+                    );
+                  })}
+                  {/* באומהה הכפתור "קופה" הוא כבר המקסימום */}
+                  {!omaha && (
+                    <button
+                      className={`allin ${raiseTo >= maxTo ? 'on' : ''}`}
+                      aria-pressed={raiseTo >= maxTo}
+                      onClick={() => {
+                        setRaiseTo(maxTo);
+                        vibrate(6);
+                      }}
+                    >
+                      {tr('הכל', 'All')}
+                    </button>
+                  )}
                 </div>
-                <input
-                  className="pk-slider"
-                  type="range"
-                  aria-label={tr('סכום ההעלאה', 'Raise amount')}
-                  min={minTo}
-                  max={maxTo}
-                  step={Math.max(1, Math.floor(s.settings.bb / 2))}
-                  value={raiseTo}
-                  onChange={(e) => setRaiseTo(Number(e.target.value))}
-                />
                 <div className="pk-btnrow">
                   <button className="pk-btn ghost" onClick={() => setRaiseOpen(false)}>
                     {tr('ביטול', 'Cancel')}
@@ -628,7 +749,7 @@ export function HoldemView({
         )}
 
         {showResult && me && (
-          <div className="pk-btnrow">
+          <div className={`pk-btnrow ${canSip ? 'with-sip' : ''}`}>
             {hole.length >= 2 && !me.shown && (
               <AsyncButton className={`pk-btn ${askedMe ? 'gold kj-asked' : foldWinner?.id === myId ? 'gold' : 'ghost'}`} onClick={() => act({ type: 'show' })}>
                 {askedMe
@@ -653,11 +774,84 @@ export function HoldemView({
             <AsyncButton className={`pk-btn ${foldWinner?.id === myId && !me.shown ? 'ghost' : 'gold'} ${nextReady ? '' : 'kj-wait'}`} disabled={!nextReady} onClick={() => act({ type: 'next' })}>
               {tr('יד הבאה', 'Next hand')}
             </AsyncButton>
+            {canSip && (
+              <button
+                className="pk-btn ghost kj-sip"
+                aria-label={tr(`לשתות ל${displayName(sipVictim!, lang)} את הכסף עם קשית`, `Drink ${displayName(sipVictim!, lang)}'s money with a straw`)}
+                onClick={() => {
+                  onSip!(sipVictim!.id);
+                  setSippedHand(s.handNo);
+                }}
+              >
+                <span className="kj-sip-ic" aria-hidden="true">
+                  🥤
+                </span>
+                <small>{tr('קשית', 'Straw')}</small>
+              </button>
+            )}
           </div>
         )}
       </div>
       {moment && <BigMoment m={moment} onDone={() => setMoment(null)} />}
     </div>
+  );
+}
+
+// כפתור של פעולה מראש (מסומן / לא מסומן)
+function PreBtn({ on, onClick, label, amount }: { on: boolean; onClick: () => void; label: string; amount?: string }) {
+  return (
+    <button type="button" className={`pk-prebtn ${on ? 'on' : ''}`} aria-pressed={on} onClick={onClick}>
+      <span className="pk-prebox" aria-hidden="true">
+        {on && <Check size={13} strokeWidth={3.4} />}
+      </span>
+      <span className="pk-prelbl">
+        {label}
+        {amount && <small>{amount}</small>}
+      </span>
+    </button>
+  );
+}
+
+// פלוס/מינוס של סכום ההעלאה: לחיצה = צעד אחד, החזקה = רץ לבד ומאיץ
+function HoldBtn({ onStep, disabled, label, children }: { onStep: (mult: number) => void; disabled: boolean; label: string; children: ReactNode }) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => {
+    if (disabled) stop();
+  }, [disabled]);
+  useEffect(() => stop, []);
+  return (
+    <button
+      type="button"
+      className="pk-step"
+      aria-label={label}
+      disabled={disabled}
+      onPointerDown={(e) => {
+        if (disabled || e.button > 0) return;
+        stop();
+        onStep(1);
+        let n = 0;
+        const run = () => {
+          n++;
+          onStep(n > 14 ? 5 : n > 6 ? 2 : 1);
+          timer.current = setTimeout(run, 95);
+        };
+        timer.current = setTimeout(run, 420);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => {
+        // מקלדת (Enter/רווח) - צעד אחד. לחיצה באצבע כבר נספרה ב-pointerdown
+        if (e.detail === 0) onStep(1);
+      }}
+    >
+      {children}
+    </button>
   );
 }
 

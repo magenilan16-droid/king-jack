@@ -83,7 +83,7 @@ export function CreateSheet({
   const [maxBet, setMaxBet] = useState(200);
   const [dealerMode, setDealerMode] = useState<'house' | 'player'>('house');
   const [bots, setBots] = useState(0);
-  const [turnSeconds, setTurnSeconds] = useState(45);
+  const [turnSeconds, setTurnSeconds] = useState(20);
   const [maxRebuys, setMaxRebuys] = useState<number | null>(null);
   const defaultName = tr(`השולחן של ${myName}`, `${myName}'s table`);
 
@@ -229,7 +229,7 @@ export function CreateSheet({
           />
         </FormRow>
         <FormRow label={tr('זמן לתור', 'Turn time')} sub={tr('בשניות', 'Seconds')}>
-          <Pick label={tr('זמן לתור', 'Turn time')} value={turnSeconds} onChange={setTurnSeconds} options={[30, 45, 60, 90].map((n) => ({ v: n, t: String(n) }))} />
+          <Pick label={tr('זמן לתור', 'Turn time')} value={turnSeconds} onChange={setTurnSeconds} options={[15, 20, 30, 45].map((n) => ({ v: n, t: String(n) }))} />
         </FormRow>
         <FormRow label={tr('בוטים', 'Bots')} sub={tr('שחקני מחשב', 'Computer players')}>
           <Pick label={tr('בוטים', 'Bots')} value={bots} onChange={setBots} options={[0, 1, 2, 3].map((n) => ({ v: n, t: String(n) }))} />

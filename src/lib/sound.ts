@@ -227,6 +227,55 @@ function airWhoosh(c: AudioContext, from: number, to: number) {
   n.stop(t + 0.55);
 }
 
+// שאיבה בקשית: רעש שעולה בגובה, עם "גרגור" של בועות, ובסוף שלורפ קצר של הטיפות האחרונות
+function strawSlurp(c: AudioContext, from: number, to: number, vol: number) {
+  if (!bus) return;
+  if (!noiseBuf) {
+    noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = c.currentTime;
+  const len = 1.15;
+  const n = c.createBufferSource();
+  n.buffer = noiseBuf;
+  n.loop = true;
+  const f = c.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 7;
+  f.frequency.setValueAtTime(380, t);
+  f.frequency.exponentialRampToValueAtTime(1500, t + len * 0.8);
+  f.frequency.exponentialRampToValueAtTime(2600, t + len);
+  // הגרגור: העוצמה קופצת בין 0 ל-1, בערך 15 פעמים בשנייה
+  const g = c.createGain();
+  g.gain.value = 0.5;
+  const lfo = c.createOscillator();
+  lfo.type = 'square';
+  lfo.frequency.setValueAtTime(13, t);
+  lfo.frequency.linearRampToValueAtTime(19, t + len);
+  const depth = c.createGain();
+  depth.gain.value = 0.5;
+  lfo.connect(depth).connect(g.gain);
+  const env = c.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.5 * vol, t + 0.08);
+  env.gain.setValueAtTime(0.5 * vol, t + len * 0.72);
+  env.gain.exponentialRampToValueAtTime(0.9 * vol, t + len * 0.9);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  let node: AudioNode = n.connect(f).connect(g).connect(env);
+  if (c.createStereoPanner) {
+    const p = c.createStereoPanner();
+    p.pan.setValueAtTime(from, t);
+    p.pan.linearRampToValueAtTime(to, t + len);
+    node = node.connect(p);
+  }
+  node.connect(bus);
+  n.start(t);
+  lfo.start(t);
+  n.stop(t + len + 0.05);
+  lfo.stop(t + len + 0.05);
+}
+
 // ---------- הצלילים של השולחן ----------
 export const sfx = {
   // קלף מחולק (deal) או מונח פתוח על השולחן (place)
@@ -336,6 +385,11 @@ export const sfx = {
     else if (item === '💸') play('cash', { vol: 0.7, pan });
     else if (item === '🌹' || item === '💋' || item === '🧻' || item === '🔥') play('soft', { vol: 0.7, pan });
     else play('thud', { vol: 0.8, pan });
+  },
+  // "שותה לך את הכסף עם קשית"
+  slurp(from = 0, to = 0, vol = 1) {
+    const c = ac();
+    if (c) strawSlurp(c, from, to, vol);
   },
   // אימוג׳י / בקשה קטנה: נקישת ז׳טון קלה
   pop(pan = 0) {

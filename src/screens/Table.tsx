@@ -34,7 +34,7 @@ import { useI18n } from '../lib/i18n';
 import { displayName } from '../lib/display';
 import { sfx, seatPan } from '../lib/sound';
 import { SoundSettings } from '../components/SoundSettings';
-import { useRoomFx, THROWABLES, EMOTES } from '../lib/fx';
+import { useRoomFx, THROWABLES, EMOTES, EMOTE_CAPS } from '../lib/fx';
 import { canRebuyNow, rebuysLeft } from '../engine/room';
 import { isGranny } from '../engine/common';
 import { isGingerTable } from '../lib/december';
@@ -53,6 +53,7 @@ import { NightSummary } from '../components/NightSummary';
 import { FxLayer } from '../components/FxLayer';
 import { BlackjackView } from './BlackjackView';
 import { HoldemView } from './HoldemView';
+import { preActFired } from '../lib/preAct';
 import type { BJState } from '../engine/blackjack';
 import { type HState, runoutMs } from '../engine/holdem';
 
@@ -181,7 +182,7 @@ export function Table({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme.id, lang]);
 
-  // רטט וצליל כשמגיע התור שלי
+  // רטט וצליל כשמגיע התור שלי (אלא אם בחרתי פעולה מראש והיא כבר נשלחה)
   const myTurnNow =
     !!s &&
     (s.kind === 'holdem'
@@ -189,7 +190,7 @@ export function Table({
       : (s as BJState).turn != null && (s as BJState).players[(s as BJState).turn!.p]?.id === myId);
   const prevTurn = useRef(false);
   useEffect(() => {
-    if (myTurnNow && !prevTurn.current) {
+    if (myTurnNow && !prevTurn.current && Date.now() - preActFired.at > 1500) {
       vibrate([80, 40, 80]);
       sfx.turn();
     }
@@ -350,6 +351,7 @@ export function Table({
             kingId={king}
             showReq={showReq}
             askShow={(to) => send({ kind: 'showme', to, hand: hd.handNo })}
+            onSip={(to) => send({ kind: 'sip', to })}
             feltLabel={ginger ? tr('ח״י בדצמבר', 'December 18') : undefined}
           />
         ) : null}
@@ -412,6 +414,18 @@ export function Table({
               </div>
             </div>
             {king === targetP.id && <div className="pm-king">{tr('מלך הערב, כרגע הכי ברווח בשולחן', 'King of the night, currently up the most')}</div>}
+            {me && targetP.id !== myId && (
+              <button
+                className="btn block pm-sip"
+                onClick={() => {
+                  send({ kind: 'sip', to: targetP.id });
+                  setTarget(null);
+                }}
+              >
+                <span aria-hidden="true">🥤</span>{' '}
+                {tr(`לשתות ל${displayName(targetP, lang)} את הכסף עם קשית`, `Drink ${displayName(targetP, lang)}'s money with a straw`)}
+              </button>
+            )}
             <div className="label">{tr('לזרוק משהו', 'Throw something')}</div>
             <div className="throw-grid">
               {THROWABLES.map((it) => (
@@ -446,21 +460,26 @@ export function Table({
 
       {/* תגובות מהירות מעל הראש */}
       <Sheet open={sheet === 'emote'} onClose={() => setSheet(null)} title={tr('תגובה מהירה', 'Quick reaction')}>
-        <div className="throw-grid">
-          {EMOTES.map((e) => (
-            <button
-              key={e}
-              className="throw-btn"
-              onClick={() => {
-                send({ kind: 'emote', emoji: e });
-                setSheet(null);
-              }}
-            >
-              {e}
-            </button>
-          ))}
+        <div className="emote-grid">
+          {EMOTES.map((e) => {
+            const cap = EMOTE_CAPS[e];
+            return (
+              <button
+                key={e}
+                className="emote-btn"
+                aria-label={cap ? tr(cap[0], cap[1]) : e}
+                onClick={() => {
+                  send({ kind: 'emote', emoji: e });
+                  setSheet(null);
+                }}
+              >
+                <span className="emote-ic">{e}</span>
+                {cap && <span className="emote-cap">{tr(cap[0], cap[1])}</span>}
+              </button>
+            );
+          })}
         </div>
-        <p className="hint center">{tr('לחיצה על חבר בשולחן פותחת זריקה וזירוז.', 'Tap a friend at the table to throw something or nudge.')}</p>
+        <p className="hint center">{tr('לחיצה על חבר בשולחן: לזרוק עליו משהו, לשתות לו את הכסף עם קשית, או לזרז אותו.', 'Tap a friend at the table to throw something, drink their money with a straw, or nudge them.')}</p>
         <SoundBoard
           myId={myId}
           onPlay={(c) => {

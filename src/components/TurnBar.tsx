@@ -1,8 +1,9 @@
-// פס זמן לתור: מתרוקן, הופך לאדום בסוף, מתקתק ב-5 השניות האחרונות שלי,
+// פס זמן לתור: מתרוקן, הופך לאדום בסוף, מתקתק ב-5 השניות האחרונות שלי (ורוטט ב-5 וב-3),
 // וכשהזמן נגמר מבקש מהשרת לדלג (כל מכשיר בשולחן יכול לבקש - השרת מוודא)
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { gameCall } from '../lib/supabase';
 import { sfx } from '../lib/sound';
+import { vibrate } from '../lib/prefs';
 
 // טבעת זמן סביב השחקן שבתור
 export function TurnRing({ deadline, total }: { deadline: number; total: number }) {
@@ -47,6 +48,9 @@ export function TurnBar({
     if (mine && secs <= 5 && secs > 0 && lastTick.current !== secs) {
       lastTick.current = secs;
       sfx.tick(secs <= 3);
+      // רטט שמתריע שהזמן נגמר (באנדרואיד. אייפון לא מאפשר לאתרים לרטוט)
+      if (secs === 5) vibrate(180);
+      else if (secs === 3) vibrate([140, 90, 140]);
     }
   }, [now, deadline, roomId, mine, secs, expireMove]);
   if (!deadline) return null;
