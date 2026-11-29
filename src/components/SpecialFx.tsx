@@ -23,9 +23,10 @@ function quake(ms: number) {
   setTimeout(() => el.classList.remove('fx-quake'), ms);
 }
 
-export function SpecialFx({ kind, at }: { kind: string; at: P }) {
+export function SpecialFx({ kind, at, targeted = false }: { kind: string; at: P; targeted?: boolean }) {
   const [parts] = useState(() => Array.from({ length: 36 }, () => ({ a: Math.random(), b: Math.random(), c: Math.random() })));
-  const [center] = useState(feltCenter);
+  // פצצה / כריש: על מרכז השולחן, או ישר על החבר שנבחר
+  const [center] = useState(() => (targeted ? at : feltCenter()));
   const sp = SPECIALS.find((x) => x.e === kind);
   const en = getLang() === 'en';
   useEffect(() => {

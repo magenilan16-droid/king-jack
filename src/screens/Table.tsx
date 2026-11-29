@@ -469,17 +469,22 @@ export function Table({
                 {tr(`לשתות ל${displayName(targetP, lang)} את הכסף עם קשית`, `Drink ${displayName(targetP, lang)}'s money with a straw`)}
               </button>
             )}
-            {me && targetP.id !== myId && (
-              <TipBox
-                s={s}
-                myId={myId}
-                name={displayName(targetP, lang)}
-                onTip={async (amount) => {
-                  await act({ type: 'tip', to: targetP.id, amount });
-                  setTarget(null);
-                }}
-              />
-            )}
+            <div className="label">{tr(`אפקט מיוחד על ${displayName(targetP, lang)}`, `Special effect on ${displayName(targetP, lang)}`)}</div>
+            <div className="special-grid">
+              {SPECIALS.map((sp) => (
+                <button
+                  key={sp.e}
+                  className="special-btn"
+                  onClick={() => {
+                    send({ kind: 'emote', emoji: sp.e, to: targetP.id });
+                    setTarget(null);
+                  }}
+                >
+                  <span className="special-ic">{sp.e}</span>
+                  <span className="special-cap">{tr(sp.he, sp.en)}</span>
+                </button>
+              ))}
+            </div>
             <div className="label">{tr('לזרוק משהו', 'Throw something')}</div>
             <div className="throw-grid">
               {THROWABLES.map((it) => (
@@ -495,6 +500,17 @@ export function Table({
                 </button>
               ))}
             </div>
+            {me && targetP.id !== myId && (
+              <TipBox
+                s={s}
+                myId={myId}
+                name={displayName(targetP, lang)}
+                onTip={async (amount) => {
+                  await act({ type: 'tip', to: targetP.id, amount });
+                  setTarget(null);
+                }}
+              />
+            )}
             {turnId === targetP.id && !targetP.isBot && (
               <AsyncButton
                 className="btn primary block"

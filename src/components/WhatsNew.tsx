@@ -14,8 +14,8 @@ const ITEMS: { v: string; icon: LucideIcon; he: string; en: string; heSub: strin
     icon: Sparkles,
     he: 'אפקטים מיוחדים על כל השולחן',
     en: 'Special effects for the whole table',
-    heSub: 'גשם של כסף, מסיבה, אש, פצצה שמרעידה את המסך, ברק, טיל לירח, כריש ששוחה על השולחן וג׳קפוט. בכפתור הסמיילי למעלה.',
-    enSub: 'Money rain, party, fire, a bomb that shakes the screen, lightning, a rocket, a shark swimming across the table and a jackpot. Under the smiley button at the top.',
+    heSub: 'גשם של כסף, מסיבה, אש, פצצה שמרעידה את המסך, ברק, טיל לירח, כריש ששוחה על השולחן וג׳קפוט. בכפתור הסמיילי למעלה, או לוחצים על חבר והאפקט נוחת עליו.',
+    enSub: 'Money rain, party, fire, a bomb that shakes the screen, lightning, a rocket, a shark swimming across the table and a jackpot. Under the smiley button at the top, or tap a friend and it lands on them.',
   },
   {
     v: '2026-11-29b',

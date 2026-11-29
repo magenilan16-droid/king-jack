@@ -111,9 +111,10 @@ export function FxLayer({ events, chatBubble }: { events: FxEvent[]; chatBubble:
           );
         }
         if (e.kind === 'emote' && isSpecial(e.emoji)) {
-          const a = centerOf(e.from);
+          // אפקט על חבר נוחת עליו; בלי חבר - על מי ששלח
+          const a = centerOf(e.to ?? e.from);
           if (!a) return null;
-          return <SpecialFx key={e.id} kind={e.emoji} at={a} />;
+          return <SpecialFx key={e.id} kind={e.emoji} at={a} targeted={!!e.to} />;
         }
         if (e.kind === 'emote') {
           const a = centerOf(e.from);

@@ -9,7 +9,7 @@ import { clipPathOk, playClip } from './sounds';
 
 export type FxEvent =
   | { kind: 'throw'; id: string; from: string; to: string; item: string }
-  | { kind: 'emote'; id: string; from: string; emoji: string }
+  | { kind: 'emote'; id: string; from: string; emoji: string; to?: string } // to = אפקט מיוחד שנשלח על חבר
   | { kind: 'nudge'; id: string; from: string; to: string }
   | { kind: 'showme'; id: string; from: string; to: string; hand: number }
   | { kind: 'sound'; id: string; from: string; path: string; label: string }
@@ -20,7 +20,7 @@ export type FxEvent =
 
 type FxInput =
   | { kind: 'throw'; to: string; item: string }
-  | { kind: 'emote'; emoji: string }
+  | { kind: 'emote'; emoji: string; to?: string }
   | { kind: 'nudge'; to: string }
   | { kind: 'showme'; to: string; hand: number }
   | { kind: 'sound'; path: string; label: string }
@@ -94,8 +94,11 @@ export function useRoomFx(roomId: string, myId: string) {
         setTimeout(() => sfx.chipStack(seatPan(e.to)), 650);
         if (e.to === myId) setTimeout(() => vibrate([40, 30, 80]), 650);
       } else if (e.kind === 'emote' && special) {
-        sfx.special(e.emoji, seatPan(e.from));
-        if (e.emoji === '💣') setTimeout(() => vibrate([60, 40, 160]), 780);
+        sfx.special(e.emoji, seatPan(e.to ?? e.from));
+        // אפקט על חבר: רק הטלפון שלו רוטט (חזק). אפקט כללי: פצצה וברק מרעידים את כולם
+        if (e.to) {
+          if (e.to === myId) setTimeout(() => vibrate([80, 40, 80, 40, 200]), e.emoji === '💣' ? 780 : 150);
+        } else if (e.emoji === '💣') setTimeout(() => vibrate([60, 40, 160]), 780);
         else if (e.emoji === '⚡') vibrate([30, 60, 90]);
       } else if (e.kind === 'emote') {
         if (e.emoji === '🥤') sfx.slurp(seatPan(e.from), seatPan(e.from), 0.6);
