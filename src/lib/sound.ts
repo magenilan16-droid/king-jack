@@ -276,6 +276,70 @@ function strawSlurp(c: AudioContext, from: number, to: number, vol: number) {
   lfo.stop(t + len + 0.05);
 }
 
+// בום עמוק (פצצה): צליל נמוך שיורד + רעש עמום
+function boom(c: AudioContext, at: number) {
+  if (!bus) return;
+  const t = c.currentTime + at;
+  const o = c.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(140, t);
+  o.frequency.exponentialRampToValueAtTime(40, t + 0.6);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.9, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+  o.connect(g).connect(bus);
+  o.start(t);
+  o.stop(t + 0.85);
+  noiseBurst(c, at, 0.6, 900, 'lowpass', 0.7);
+}
+// רעש קצר מסונן (נפץ, רעם, פיצוץ קונפטי)
+function noiseBurst(c: AudioContext, at: number, len: number, freq: number, type: BiquadFilterType, vol: number, freqTo?: number) {
+  if (!bus) return;
+  if (!noiseBuf) {
+    noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = c.currentTime + at;
+  const n = c.createBufferSource();
+  n.buffer = noiseBuf;
+  n.loop = true;
+  const f = c.createBiquadFilter();
+  f.type = type;
+  f.frequency.setValueAtTime(freq, t);
+  if (freqTo) f.frequency.exponentialRampToValueAtTime(freqTo, t + len);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  n.connect(f).connect(g).connect(bus);
+  n.start(t);
+  n.stop(t + len + 0.05);
+}
+// כריש: שני צלילים נמוכים שמתקרבים ומאיצים
+function sharkBass(c: AudioContext) {
+  if (!bus) return;
+  const times = [0, 0.55, 0.95, 1.25, 1.48, 1.66, 1.8, 1.92];
+  times.forEach((at, i) => {
+    const t = c.currentTime + at;
+    const o = c.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = i % 2 ? 87.3 : 82.4;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 700;
+    const g = c.createGain();
+    const v = 0.18 + i * 0.03;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+    o.connect(f).connect(g).connect(bus!);
+    o.start(t);
+    o.stop(t + 0.26);
+  });
+}
+
 // ---------- הצלילים של השולחן ----------
 export const sfx = {
   // קלף מחולק (deal) או מונח פתוח על השולחן (place)
@@ -385,6 +449,51 @@ export const sfx = {
     else if (item === '💸') play('cash', { vol: 0.7, pan });
     else if (item === '🌹' || item === '💋' || item === '🧻' || item === '🔥') play('soft', { vol: 0.7, pan });
     else play('thud', { vol: 0.8, pan });
+  },
+  // אפקטים מיוחדים מלוח התגובות
+  special(kind: string, pan = 0) {
+    const c = ac();
+    if (!c) return;
+    switch (kind) {
+      case '💸':
+        play('cash', { vol: 0.8, pan });
+        play('cash', { at: 0.45, vol: 0.6, rate: 1.1, pan: -pan });
+        play('chip', { at: 0.7, vol: 0.5 });
+        play('chip', { at: 0.95, vol: 0.5 });
+        break;
+      case '🎉':
+        noiseBurst(c, 0, 0.12, 2500, 'highpass', 0.6);
+        play('chip', { at: 0.05, vol: 0.5, rate: 1.3, pan });
+        play('chip', { at: 0.16, vol: 0.4, rate: 1.5, pan });
+        play('glass', { at: 0.3, vol: 0.4, rate: 1.4, pan });
+        break;
+      case '🔥':
+        airWhoosh(c, pan, pan);
+        noiseBurst(c, 0.1, 1.6, 600, 'bandpass', 0.18, 2400);
+        break;
+      case '💣':
+        airWhoosh(c, 0, 0);
+        boom(c, 0.75);
+        play('thud', { at: 0.76, vol: 1 });
+        break;
+      case '⚡':
+        noiseBurst(c, 0, 0.18, 4000, 'highpass', 0.5);
+        noiseBurst(c, 0.1, 1.6, 900, 'lowpass', 0.7, 120);
+        break;
+      case '🚀':
+        airWhoosh(c, pan, 0);
+        noiseBurst(c, 0.1, 1.3, 300, 'bandpass', 0.35, 2000);
+        break;
+      case '🦈':
+        sharkBass(c);
+        break;
+      case '🎰':
+        play('handle', { vol: 0.7, pan });
+        play('cash', { at: 0.3, vol: 0.7, pan });
+        play('stack', { at: 0.5, vol: 0.6, pan });
+        play('stack', { at: 0.8, vol: 0.5, pan });
+        break;
+    }
   },
   // "שותה לך את הכסף עם קשית"
   slurp(from = 0, to = 0, vol = 1) {

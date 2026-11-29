@@ -698,3 +698,420 @@ html[data-nav='in']::view-transition-new(root) {
   font-weight: 700;
   animation: fade 0.25s 0.5s both;
 }
+
+/* ==========================================================================
+   אפקטים מיוחדים על כל השולחן
+   ========================================================================== */
+.sfx-cap {
+  position: fixed;
+  translate: -50% 0;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--brass);
+  color: #1d1408;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  animation: sfxCap 2.6s ease-out forwards;
+}
+@keyframes sfxCap {
+  0% {
+    scale: 0.4;
+    opacity: 0;
+  }
+  12% {
+    scale: 1.08;
+    opacity: 1;
+  }
+  20%,
+  80% {
+    scale: 1;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* גשם של כסף */
+.sfx-rain {
+  position: fixed;
+  top: -60px;
+  opacity: 0;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4));
+  animation: sfxRain var(--t, 2s) cubic-bezier(0.35, 0, 0.75, 1) var(--d, 0ms) forwards;
+}
+@keyframes sfxRain {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(var(--sw), 55vh) rotate(170deg);
+  }
+  100% {
+    transform: translate(calc(var(--sw) * -1), calc(100vh + 120px)) rotate(330deg);
+    opacity: 1;
+  }
+}
+
+/* קונפטי */
+.sfx-conf {
+  position: fixed;
+  width: 8px;
+  height: 13px;
+  margin: -6px 0 0 -4px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: sfxConf 1.7s cubic-bezier(0.15, 0.75, 0.3, 1) var(--d, 0ms) forwards;
+}
+.sfx-conf.round {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+@keyframes sfxConf {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  45% {
+    transform: translate(var(--dx), var(--dy)) rotate(calc(var(--r) * 0.5));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) + 280px)) rotate(var(--r));
+    opacity: 0;
+  }
+}
+
+/* אש מסביב למושב */
+.sfx-glow {
+  position: fixed;
+  width: 130px;
+  height: 130px;
+  margin: -65px 0 0 -65px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 150, 40, 0.6), rgba(255, 70, 0, 0) 68%);
+  animation: sfxGlow 2.8s ease-out forwards;
+}
+@keyframes sfxGlow {
+  0% {
+    scale: 0.3;
+    opacity: 0;
+  }
+  15% {
+    scale: 1.1;
+    opacity: 1;
+  }
+  30%,
+  50%,
+  70% {
+    scale: 1;
+  }
+  40%,
+  60% {
+    scale: 1.12;
+  }
+  100% {
+    scale: 1.2;
+    opacity: 0;
+  }
+}
+.sfx-flame {
+  position: fixed;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  animation: sfxFlame 0.85s ease-out var(--d, 0ms) 3;
+}
+@keyframes sfxFlame {
+  0% {
+    transform: translate(-50%, -30%) scale(0.4);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -170%) scale(1.15);
+    opacity: 0;
+  }
+}
+
+/* פצצה: נופלת על השולחן ומתפוצצת */
+.sfx-bomb {
+  position: fixed;
+  font-size: 48px;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.5));
+  animation:
+    sfxBombDrop 0.76s cubic-bezier(0.55, 0, 1, 0.6) forwards,
+    sfxHide 0.01s linear 0.76s forwards;
+}
+@keyframes sfxBombDrop {
+  0% {
+    transform: translate(-50%, calc(-50% - var(--fall))) rotate(-25deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(20deg);
+  }
+}
+@keyframes sfxHide {
+  to {
+    opacity: 0;
+  }
+}
+.sfx-boom {
+  position: fixed;
+  font-size: 72px;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.2);
+  animation: sfxBoom 1s ease-out 0.76s forwards;
+}
+@keyframes sfxBoom {
+  0% {
+    transform: translate(-50%, -50%) scale(0.2);
+    opacity: 1;
+  }
+  25% {
+    transform: translate(-50%, -50%) scale(2.7);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(3.2);
+    opacity: 0;
+  }
+}
+.sfx-ring {
+  position: fixed;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  border: 5px solid rgba(255, 205, 90, 0.95);
+  opacity: 0;
+  animation: sfxRing 0.75s ease-out 0.78s forwards;
+}
+@keyframes sfxRing {
+  0% {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(8);
+    opacity: 0;
+  }
+}
+.sfx-smoke {
+  position: fixed;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(200, 200, 200, 0.75), rgba(120, 120, 120, 0) 70%);
+  opacity: 0;
+  animation: sfxSmoke 1.4s ease-out 0.82s forwards;
+}
+.sfx-smoke.trail {
+  animation: sfxSmoke 1s ease-out var(--d, 0ms) forwards;
+}
+@keyframes sfxSmoke {
+  0% {
+    transform: translate(0, 0) scale(0.3);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(2.2);
+    opacity: 0;
+  }
+}
+/* המסך רועד (פצצה / ברק) */
+.fx-quake {
+  animation: fxQuake 0.08s linear 6 alternate;
+}
+@keyframes fxQuake {
+  0% {
+    translate: -4px 2px;
+  }
+  50% {
+    translate: 4px -3px;
+  }
+  100% {
+    translate: -2px 3px;
+  }
+}
+
+/* ברק */
+.sfx-flash {
+  position: fixed;
+  inset: 0;
+  background: #fffbe6;
+  opacity: 0;
+  animation: sfxFlash 0.8s linear forwards;
+}
+@keyframes sfxFlash {
+  0% {
+    opacity: 0;
+  }
+  6% {
+    opacity: 0.85;
+  }
+  14% {
+    opacity: 0;
+  }
+  24% {
+    opacity: 0.6;
+  }
+  36%,
+  100% {
+    opacity: 0;
+  }
+}
+.sfx-bolt {
+  position: fixed;
+  font-size: 84px;
+  opacity: 0;
+  filter: drop-shadow(0 0 18px rgba(255, 230, 120, 0.9));
+  animation: sfxBolt 1.6s ease-out forwards;
+}
+@keyframes sfxBolt {
+  0% {
+    transform: translate(-50%, -160%) scale(0.6);
+    opacity: 0;
+  }
+  8% {
+    transform: translate(-50%, -75%) scale(1.3);
+    opacity: 1;
+  }
+  20%,
+  30% {
+    transform: translate(-50%, -70%) scale(1);
+    opacity: 1;
+  }
+  25% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate(-50%, -70%) scale(0.9);
+    opacity: 0;
+  }
+}
+
+/* טיל לירח */
+.sfx-rocket {
+  position: fixed;
+  font-size: 46px;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+  animation: sfxRocket 1.35s cubic-bezier(0.6, 0, 0.9, 0.55) 0.1s both;
+}
+@keyframes sfxRocket {
+  0% {
+    transform: translate(-50%, -50%) rotate(-45deg) scale(0.6);
+  }
+  14% {
+    transform: translate(-50%, -38%) rotate(-45deg) scale(1.1);
+  }
+  100% {
+    transform: translate(calc(-50% + 40px), calc(-50% - var(--up))) rotate(-45deg) scale(1);
+  }
+}
+
+/* כריש שוחה על השולחן */
+.sfx-shark {
+  position: fixed;
+  left: 0;
+  font-size: 62px;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.45));
+  animation: sfxShark 3s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+}
+@keyframes sfxShark {
+  0% {
+    transform: translate(calc(100vw + 40px), -50%);
+  }
+  25% {
+    transform: translate(70vw, calc(-50% - 14px)) rotate(-4deg);
+  }
+  50% {
+    transform: translate(42vw, calc(-50% + 10px)) rotate(4deg);
+  }
+  75% {
+    transform: translate(16vw, calc(-50% - 10px)) rotate(-4deg);
+  }
+  100% {
+    transform: translate(-90px, -50%);
+  }
+}
+
+/* ג׳קפוט: מכונת מזל קופצת ומזרקת ז׳טונים */
+.sfx-slot {
+  position: fixed;
+  font-size: 56px;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5));
+  animation: sfxSlot 2.6s ease-out forwards;
+}
+@keyframes sfxSlot {
+  0% {
+    transform: translate(-50%, -40%) scale(0.2);
+    opacity: 0;
+  }
+  12% {
+    transform: translate(-50%, -95%) scale(1.25) rotate(-8deg);
+    opacity: 1;
+  }
+  20% {
+    transform: translate(-50%, -90%) scale(1) rotate(6deg);
+  }
+  28% {
+    transform: translate(-50%, -90%) scale(1) rotate(-4deg);
+  }
+  80% {
+    transform: translate(-50%, -100%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -120%) scale(0.9);
+    opacity: 0;
+  }
+}
+.sfx-coin {
+  position: fixed;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  opacity: 0;
+  background:
+    radial-gradient(circle, #e8c97a 0 30%, rgba(255, 255, 255, 0.85) 31% 36%, #c9a24a 37% 58%, transparent 59%),
+    repeating-conic-gradient(#f3ede0 0 20deg, #b58d34 20deg 60deg);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  animation: sfxCoin 1.3s cubic-bezier(0.2, 0.7, 0.4, 1) var(--d, 0ms) forwards;
+}
+@keyframes sfxCoin {
+  0% {
+    transform: translate(0, 0) scale(0.5);
+    opacity: 1;
+  }
+  40% {
+    transform: translate(calc(var(--dx) * 0.6), var(--dy)) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), calc(var(--dy) + 340px)) scale(0.9);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sfx-rain,
+  .sfx-conf,
+  .sfx-flame,
+  .sfx-smoke,
+  .sfx-coin,
+  .sfx-ring,
+  .sfx-flash {
+    display: none;
+  }
+  .fx-quake {
+    animation: none;
+  }
+}

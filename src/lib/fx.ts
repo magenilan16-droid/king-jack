@@ -28,7 +28,19 @@ type FxInput =
 
 // רק אימוג׳י ישנים מספיק (עד 2019) - כדי שיופיעו גם בטלפונים עם אנדרואיד 10
 export const THROWABLES = ['🍅', '🥚', '🍺', '🍉', '🥙', '🐟', '🧦', '💩', '🧻', '🌹', '💋', '🎂', '💸', '🔥', '💐'];
-export const EMOTES = ['😂', '🗿', '🐟', '🦈', '🥤', '🤥', '🐔', '🧂', '🍿', '😤', '🍀', '💀', '🤯', '😭', '🤑', '🙏', '👏', '🔥', '🤡', '😴', '🥶', '😎', '🙄', '👑'];
+export const EMOTES = ['😂', '🗿', '🐟', '🥤', '🤥', '🐔', '🧂', '🍿', '😤', '🍀', '💀', '🤯', '😭', '🤑', '🙏', '👏', '🤝', '🙈', '🤡', '😴', '🥶', '😎', '🙄', '👑'];
+// אפקטים מיוחדים: לא רק אימוג׳י מעל הראש - אנימציה על כל השולחן, עם צליל
+export const SPECIALS: { e: string; he: string; en: string }[] = [
+  { e: '💸', he: 'גשם של כסף', en: 'Make it rain' },
+  { e: '🎉', he: 'מסיבה', en: 'Party' },
+  { e: '🔥', he: 'בוער', en: 'On fire' },
+  { e: '💣', he: 'פצצה', en: 'Bomb' },
+  { e: '⚡', he: 'ברק', en: 'Lightning' },
+  { e: '🚀', he: 'לירח', en: 'To the moon' },
+  { e: '🦈', he: 'כריש בשולחן', en: 'Shark alert' },
+  { e: '🎰', he: 'ג׳קפוט', en: 'Jackpot' },
+];
+export const isSpecial = (emoji: string) => SPECIALS.some((s) => s.e === emoji);
 // כיתוב קטן לאימוג׳י של פוקר, שכולם יבינו מה התכוונו
 export const EMOTE_CAPS: Record<string, [string, string]> = {
   '🗿': ['פוקר פייס', 'Poker face'],
@@ -48,6 +60,7 @@ export function useRoomFx(roomId: string, myId: string) {
   const chRef = useRef<RealtimeChannel | null>(null);
 
   const lastSound = useRef(new Map<string, number>());
+  const lastSpecial = useRef(new Map<string, number>());
   const add = useCallback(
     (e: FxEvent) => {
       // צליל מהלוח: רק קבצים מהדלי שלנו, ולא יותר מאחד בשנייה מכל חבר
@@ -58,8 +71,15 @@ export function useRoomFx(roomId: string, myId: string) {
         e = { ...e, label: String(e.label ?? '').slice(0, 24) };
         void playClip(e.path);
       }
+      // אפקט מיוחד: לא יותר מאחד כל 2.5 שניות מכל חבר (שלא יציף את השולחן)
+      const special = e.kind === 'emote' && isSpecial(e.emoji);
+      if (special) {
+        const now = Date.now();
+        if (now - (lastSpecial.current.get(e.from) ?? 0) < 2500) return;
+        lastSpecial.current.set(e.from, now);
+      }
       setEvents((old) => [...old.slice(-15), e]);
-      setTimeout(() => setEvents((old) => old.filter((x) => x.id !== e.id)), 2800);
+      setTimeout(() => setEvents((old) => old.filter((x) => x.id !== e.id)), special ? 4200 : 2800);
       if (e.kind === 'throw') {
         sfx.whoosh(seatPan(e.from), seatPan(e.to));
         setTimeout(() => sfx.splat(e.item, seatPan(e.to)), 650);
@@ -73,6 +93,10 @@ export function useRoomFx(roomId: string, myId: string) {
         sfx.chips(3, seatPan(e.from));
         setTimeout(() => sfx.chipStack(seatPan(e.to)), 650);
         if (e.to === myId) setTimeout(() => vibrate([40, 30, 80]), 650);
+      } else if (e.kind === 'emote' && special) {
+        sfx.special(e.emoji, seatPan(e.from));
+        if (e.emoji === '💣') setTimeout(() => vibrate([60, 40, 160]), 780);
+        else if (e.emoji === '⚡') vibrate([30, 60, 90]);
       } else if (e.kind === 'emote') {
         if (e.emoji === '🥤') sfx.slurp(seatPan(e.from), seatPan(e.from), 0.6);
         else sfx.pop(seatPan(e.from));

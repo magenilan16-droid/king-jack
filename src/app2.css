@@ -3832,3 +3832,40 @@ label {
   color: #1d1408;
   border-color: var(--brass);
 }
+
+/* ---------- אפקטים מיוחדים בגיליון התגובות ---------- */
+.special-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.special-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 4px 8px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(201, 162, 74, 0.16), rgba(201, 162, 74, 0.05));
+  border: 1px solid rgba(201, 162, 74, 0.35);
+  color: var(--ivory);
+  touch-action: manipulation;
+  transition: transform 90ms ease-out;
+}
+.special-btn:active {
+  transform: scale(0.94);
+}
+.special-btn:focus-visible {
+  outline: 2px solid var(--brass-hi);
+  outline-offset: 2px;
+}
+.special-ic {
+  font-size: 30px;
+  line-height: 1;
+}
+.special-cap {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--brass-hi);
+  white-space: nowrap;
+}

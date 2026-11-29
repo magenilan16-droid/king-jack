@@ -1,7 +1,8 @@
 // שכבת אפקטים מעל השולחן: חפצים שעפים בין שחקנים, אימוג׳י מעל הראש ובועות צ׳אט
 // המיקום נלקח מהמסך עצמו (כל מושב מסומן ב-data-pid)
 import { useEffect, useState, type CSSProperties } from 'react';
-import { EMOTE_CAPS, type FxEvent } from '../lib/fx';
+import { EMOTE_CAPS, isSpecial, type FxEvent } from '../lib/fx';
+import { SpecialFx } from './SpecialFx';
 import type { ChatMsg } from '../engine/room';
 import { chatText } from '../lib/display';
 import { getLang } from '../lib/i18n';
@@ -108,6 +109,11 @@ export function FxLayer({ events, chatBubble }: { events: FxEvent[]; chatBubble:
               </span>
             </span>
           );
+        }
+        if (e.kind === 'emote' && isSpecial(e.emoji)) {
+          const a = centerOf(e.from);
+          if (!a) return null;
+          return <SpecialFx key={e.id} kind={e.emoji} at={a} />;
         }
         if (e.kind === 'emote') {
           const a = centerOf(e.from);

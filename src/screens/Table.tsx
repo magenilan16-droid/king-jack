@@ -35,7 +35,7 @@ import { useI18n } from '../lib/i18n';
 import { displayName } from '../lib/display';
 import { sfx, seatPan } from '../lib/sound';
 import { SoundSettings } from '../components/SoundSettings';
-import { useRoomFx, THROWABLES, EMOTES, EMOTE_CAPS } from '../lib/fx';
+import { useRoomFx, THROWABLES, EMOTES, EMOTE_CAPS, SPECIALS } from '../lib/fx';
 import { canRebuyNow, rebuysLeft } from '../engine/room';
 import { isGranny } from '../engine/common';
 import { isGingerTable } from '../lib/december';
@@ -514,6 +514,23 @@ export function Table({
 
       {/* תגובות מהירות מעל הראש */}
       <Sheet open={sheet === 'emote'} onClose={() => setSheet(null)} title={tr('תגובה מהירה', 'Quick reaction')}>
+        <div className="label">{tr('אפקטים מיוחדים, על כל השולחן', 'Special effects, for the whole table')}</div>
+        <div className="special-grid">
+          {SPECIALS.map((sp) => (
+            <button
+              key={sp.e}
+              className="special-btn"
+              onClick={() => {
+                send({ kind: 'emote', emoji: sp.e });
+                setSheet(null);
+              }}
+            >
+              <span className="special-ic">{sp.e}</span>
+              <span className="special-cap">{tr(sp.he, sp.en)}</span>
+            </button>
+          ))}
+        </div>
+        <div className="label">{tr('תגובות', 'Reactions')}</div>
         <div className="emote-grid">
           {EMOTES.map((e) => {
             const cap = EMOTE_CAPS[e];

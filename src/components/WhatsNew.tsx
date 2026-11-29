@@ -1,14 +1,22 @@
 // "מה חדש" - נפתח פעם אחת אחרי עדכון גדול, כדי שהחברים יגלו את השדרוגים
 import { useState } from 'react';
-import { Tv, Share2, Camera, Award, Bot, Eye, Mic, Phone, Volume2, Armchair, Trophy, MessagesSquare, BellRing, ListChecks, Smile, HandCoins, SlidersHorizontal, Combine, Zap, type LucideIcon } from 'lucide-react';
+import { Tv, Share2, Camera, Award, Bot, Eye, Mic, Phone, Volume2, Armchair, Trophy, MessagesSquare, BellRing, ListChecks, Smile, HandCoins, SlidersHorizontal, Combine, Zap, Sparkles, type LucideIcon } from 'lucide-react';
 import { Sheet } from './ui';
 import { useI18n } from '../lib/i18n';
 
 const KEY = 'kj-news';
-const VERSION = '2026-11-29b';
+const VERSION = '2026-11-29c';
 
 // v = באיזה עדכון הפריט נוסף. מי שכבר ראה עדכון קודם רואה רק את מה שנוסף אחריו
 const ITEMS: { v: string; icon: LucideIcon; he: string; en: string; heSub: string; enSub: string; photo?: boolean }[] = [
+  {
+    v: '2026-11-29c',
+    icon: Sparkles,
+    he: 'אפקטים מיוחדים על כל השולחן',
+    en: 'Special effects for the whole table',
+    heSub: 'גשם של כסף, מסיבה, אש, פצצה שמרעידה את המסך, ברק, טיל לירח, כריש ששוחה על השולחן וג׳קפוט. בכפתור הסמיילי למעלה.',
+    enSub: 'Money rain, party, fire, a bomb that shakes the screen, lightning, a rocket, a shark swimming across the table and a jackpot. Under the smiley button at the top.',
+  },
   {
     v: '2026-11-29b',
     icon: HandCoins,
