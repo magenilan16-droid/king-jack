@@ -1,14 +1,54 @@
 // "מה חדש" - נפתח פעם אחת אחרי עדכון גדול, כדי שהחברים יגלו את השדרוגים
 import { useState } from 'react';
-import { Tv, Share2, Camera, Award, Bot, Eye, Mic, Phone, Volume2, Armchair, Trophy, MessagesSquare, BellRing, ListChecks, Smile, type LucideIcon } from 'lucide-react';
+import { Tv, Share2, Camera, Award, Bot, Eye, Mic, Phone, Volume2, Armchair, Trophy, MessagesSquare, BellRing, ListChecks, Smile, HandCoins, SlidersHorizontal, Combine, Zap, type LucideIcon } from 'lucide-react';
 import { Sheet } from './ui';
 import { useI18n } from '../lib/i18n';
 
 const KEY = 'kj-news';
-const VERSION = '2026-11-29';
+const VERSION = '2026-11-29b';
 
 // v = באיזה עדכון הפריט נוסף. מי שכבר ראה עדכון קודם רואה רק את מה שנוסף אחריו
 const ITEMS: { v: string; icon: LucideIcon; he: string; en: string; heSub: string; enSub: string; photo?: boolean }[] = [
+  {
+    v: '2026-11-29b',
+    icon: HandCoins,
+    he: 'טיפ לחבר',
+    en: 'Tip a friend',
+    heSub: 'לוחצים על חבר בשולחן ונותנים לו טיפ מהז׳טונים שלכם. כולם רואים את הז׳טונים עפים, והוא מקבל הודעה.',
+    enSub: 'Tap a friend at the table and tip them from your chips. Everyone sees the chips fly, and they get a message.',
+  },
+  {
+    v: '2026-11-29b',
+    icon: Combine,
+    he: 'לוח חובות חדש וקיזוז חודשי',
+    en: 'New debts board and monthly netting',
+    heSub: 'השורה התחתונה שלך למעלה, כרטיס לכל חבר עם "העברתי" או "קיבלתי", ומאזן החבורה. פעם בחודש מאחדים את כל החובות למינימום העברות.',
+    enSub: 'Your bottom line on top, a card per friend with "I paid" or "I got it", and the group balance. Once a month all debts merge into the fewest transfers.',
+  },
+  {
+    v: '2026-11-29b',
+    icon: SlidersHorizontal,
+    he: 'שינוי הגדרות באמצע הערב',
+    en: 'Change settings mid-game',
+    heSub: 'המארח מחליף בין אימון לכסף אמיתי, משנה בליינדים, קנייה וקניות חוזרות, בלי לסגור את השולחן. אימון אף פעם לא נכנס לחובות.',
+    enSub: 'The host switches between practice and real money, changes blinds, buy-in and rebuys, without closing the table. Practice never counts in debts.',
+  },
+  {
+    v: '2026-11-29b',
+    icon: Armchair,
+    he: 'סבתא של תמיר הדילרית',
+    en: "Tamir's Grandma deals",
+    heSub: 'בבלאק ג׳ק היא יכולה לחלק לכולם. המארח מושיב אותה כדילרית מהתפריט.',
+    enSub: 'In blackjack she can deal for everyone. The host seats her as the dealer from the menu.',
+  },
+  {
+    v: '2026-11-29b',
+    icon: Zap,
+    he: 'פעולות מראש מיידיות, אול-אין בלי ספוילר',
+    en: 'Instant pre-actions, all-in without spoilers',
+    heSub: 'מה שבחרתם מראש נשלח ברגע שמגיע התור, בלי לחכות. ובאול-אין אחוזי הניצחון נעלמים לפני הקלף האחרון.',
+    enSub: 'Your pre-selected move plays the moment your turn arrives. And in an all-in, the win odds disappear before the last card.',
+  },
   {
     v: '2026-11-29',
     icon: ListChecks,

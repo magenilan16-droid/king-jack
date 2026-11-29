@@ -3463,3 +3463,372 @@ label {
   font-size: 22px;
   line-height: 1;
 }
+
+/* ==========================================================================
+   לוח חובות: השורה התחתונה, כרטיס לכל חבר, מאזן החבורה, קיזוז חודשי
+   ========================================================================== */
+.dl-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 18px 16px 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(243, 237, 224, 0.06), rgba(243, 237, 224, 0.02));
+  border: 1px solid var(--line-soft);
+  text-align: center;
+}
+.dl-hero-label {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.dl-hero-num {
+  font-family: var(--num);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--ivory);
+  font-variant-numeric: tabular-nums;
+}
+.dl-hero.neg .dl-hero-num {
+  color: var(--neg);
+}
+.dl-hero.pos .dl-hero-num {
+  color: var(--pos);
+}
+.dl-hero-sub {
+  font-size: 14px;
+  color: var(--text-2);
+}
+.dl-hero-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.dl-hero-split > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.dl-hero-split > div + div {
+  border-inline-start: 1px solid var(--line-soft);
+}
+.dl-hero-split span {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.dl-hero-split b {
+  font-family: var(--num);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ivory);
+}
+.dl-hero-split b.neg,
+.dl-bal b.neg,
+.dl-drow b.neg {
+  color: var(--neg);
+}
+.dl-hero-split b.pos,
+.dl-bal b.pos,
+.dl-drow b.pos {
+  color: var(--pos);
+}
+
+.dl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dl-card {
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  overflow: hidden;
+}
+.dl-card.pay {
+  box-shadow: inset 3px 0 0 var(--neg);
+}
+.dl-card.get {
+  box-shadow: inset 3px 0 0 var(--pos);
+}
+:root[dir='rtl'] .dl-card.pay {
+  box-shadow: inset -3px 0 0 var(--neg);
+}
+:root[dir='rtl'] .dl-card.get {
+  box-shadow: inset -3px 0 0 var(--pos);
+}
+.dl-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px 8px;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: start;
+}
+.dl-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+.dl-text b {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ivory);
+}
+.dl-text span {
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.dl-text small {
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dl-amt {
+  font-family: var(--num);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--ivory);
+  font-variant-numeric: tabular-nums;
+}
+.dl-card.pay .dl-amt {
+  color: var(--neg);
+}
+.dl-card.get .dl-amt {
+  color: var(--pos);
+}
+.dl-chev {
+  flex-shrink: 0;
+  color: var(--text-3);
+  transition: transform 160ms;
+}
+.dl-main[aria-expanded='true'] .dl-chev {
+  transform: rotate(180deg);
+}
+.dl-detail {
+  margin: 0 14px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.dl-drow {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 5px 0;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.dl-drow b {
+  font-family: var(--num);
+  font-size: 16px;
+  font-weight: 600;
+}
+.dl-drow.total {
+  border-top: 1px dashed var(--line-mid);
+  color: var(--ivory);
+  font-weight: 600;
+}
+.dl-date {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.dl-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 14px 12px;
+}
+.dl-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dl-kitty {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(201, 162, 74, 0.18);
+  color: var(--brass-hi);
+  border: 1px solid rgba(201, 162, 74, 0.4);
+}
+
+.dl-balances,
+.dl-transfers,
+.dl-history {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  overflow: hidden;
+}
+.dl-bal {
+  display: grid;
+  grid-template-columns: auto minmax(0, 7.5em) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+}
+.dl-bal + .dl-bal,
+.dl-tr + .dl-tr,
+.dl-hrow + .dl-hrow {
+  border-top: 1px solid var(--line-soft);
+}
+.dl-bal-name {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dl-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(243, 237, 224, 0.06);
+  overflow: hidden;
+}
+.dl-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--pos);
+}
+.dl-bar.neg i {
+  background: var(--neg);
+}
+.dl-bal b {
+  font-family: var(--num);
+  font-size: 17px;
+  font-weight: 600;
+  min-width: 4.2em;
+  text-align: end;
+}
+.dl-tr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.dl-tr svg {
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+.dl-tr b {
+  margin-inline-start: auto;
+  font-family: var(--num);
+  font-size: 19px;
+  color: var(--brass-hi);
+}
+.dl-monthly {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(201, 162, 74, 0.35);
+  background: rgba(201, 162, 74, 0.07);
+}
+.dl-monthly-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--brass-hi);
+  font-size: 16px;
+}
+.dl-monthly p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.dl-hrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.dl-hrow small {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.dl-hwho {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.dl-hwho svg {
+  color: var(--text-3);
+}
+.dl-hamt {
+  font-family: var(--num);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.dl-hrow.netted {
+  opacity: 0.65;
+}
+
+/* ---------- טיפ לחבר (בתפריט השחקן) ---------- */
+.tip-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+}
+.tip-box .label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--brass-hi);
+}
+.tip-box .hint {
+  margin: 0;
+}
+.tip-amounts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.tip-amounts button {
+  height: 44px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  color: var(--ivory);
+  font-family: var(--num);
+  font-size: 18px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.tip-amounts button.on {
+  background: rgba(201, 162, 74, 0.22);
+  border-color: var(--brass);
+  color: var(--brass-hi);
+}
+.btn.tip-go:not(:disabled) {
+  background: var(--brass);
+  color: #1d1408;
+  border-color: var(--brass);
+}

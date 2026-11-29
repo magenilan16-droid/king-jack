@@ -146,6 +146,17 @@ export interface HSecret {
   holes: Record<string, Card[]>;
   // מה הבוט שבתור החליט ומתי הוא "יסיים לחשוב" (סודי - שאף אחד לא יראה מראש)
   bot?: { id: string; hand: number; n: number; move: HMove; at: number } | null;
+  // פעולות מראש של שחקנים (סודי - שאף אחד לא יידע שבחרת צ׳ק/פולד)
+  pre?: Record<string, PreAction>;
+}
+
+// פעולה מראש: השרת מבצע אותה ברגע שמגיע התור, באותו רגע שהקודם שיחק - בלי לחכות לטלפון
+export type PreKind = 'checkfold' | 'check' | 'call' | 'any';
+export interface PreAction {
+  kind: PreKind;
+  hand: number;
+  phase: string;
+  toCall: number;
 }
 
 export interface HFull {
@@ -164,6 +175,7 @@ export type HMove =
   | { type: 'timeout' }
   | { type: 'bot' }
   | { type: 'sitOut'; value: boolean }
+  | { type: 'pre'; kind: PreKind | null; toCall?: number }
   | { type: 'show' };
 
 const MAX_PLAYERS = 10;
@@ -311,6 +323,23 @@ export function actHoldem(f: HFull, actorId: string, move: HMove, now: number): 
       effects = startHand(f, now);
       break;
     }
+    case 'pre': {
+      const p = s.players.find((x) => x.id === actorId) ?? fail('לא בשולחן');
+      const pre = (f.sec.pre ??= {});
+      if (!move.kind) {
+        delete pre[actorId];
+        break;
+      }
+      if (!['checkfold', 'check', 'call', 'any'].includes(move.kind)) fail('מהלך לא מוכר');
+      if (!isHandRunning(s) || !p.inHand || p.folded || p.allIn) fail('אין יד פעילה');
+      const toCall = Math.max(0, s.currentBet - p.bet);
+      // "צ׳ק" / "קול X" - רק על הסכום שראית. אם מישהו העלה בינתיים - בוחרים מחדש
+      if ((move.kind === 'check' || move.kind === 'call') && Number(move.toCall) !== toCall) fail('ההימור השתנה - בחרו שוב');
+      pre[actorId] = { kind: move.kind, hand: s.handNo, phase: s.phase, toCall };
+      // כבר התור שלי - מבצעים עכשיו
+      if (s.turnId === actorId && runPre(f, p)) advance(f, now, p.id);
+      break;
+    }
     case 'sitOut': {
       const p = s.players.find((x) => x.id === actorId) ?? fail('לא בשולחן');
       p.sitOut = move.value;
@@ -370,6 +399,7 @@ export function actHoldem(f: HFull, actorId: string, move: HMove, now: number): 
       if (!isHandRunning(s)) fail('אין יד פעילה');
       if (s.turnId !== actorId) fail('זה לא התור שלך');
       const p = s.players.find((x) => x.id === actorId)!;
+      if (f.sec.pre) delete f.sec.pre[actorId];
       applyBet(f, p, move);
       p.strikes = 0;
       advance(f, now, p.id);
@@ -379,6 +409,22 @@ export function actHoldem(f: HFull, actorId: string, move: HMove, now: number): 
       fail('מהלך לא מוכר');
   }
   return effects;
+}
+
+// מבצע את הפעולה מראש של השחקן שבתור (אם עדיין תקפה). מחזיר true אם שיחק
+function runPre(f: HFull, p: HPlayer): boolean {
+  const s = f.pub;
+  const pre = f.sec.pre?.[p.id];
+  if (!pre) return false;
+  delete f.sec.pre![p.id];
+  if (pre.hand !== s.handNo || pre.phase !== s.phase) return false;
+  const toCall = Math.max(0, s.currentBet - p.bet);
+  if ((pre.kind === 'check' || pre.kind === 'call') && pre.toCall !== toCall) return false;
+  const move: HMove =
+    toCall === 0 ? { type: 'check' } : pre.kind === 'checkfold' ? { type: 'fold' } : toCall >= p.chips ? { type: 'allin' } : { type: 'call' };
+  applyBet(f, p, move);
+  p.strikes = 0;
+  return true;
 }
 
 function applyBet(f: HFull, p: HPlayer, move: HMove) {
@@ -470,6 +516,7 @@ function startHand(f: HFull, now: number): LedgerEffect[] {
   s.runout = null;
   s.rabbit = null;
   f.sec.holes = {};
+  f.sec.pre = {};
   const eligible = s.players.filter((p) => p.chips > 0 && !p.sitOut);
   if (eligible.length < 2) {
     s.phase = 'waiting';
@@ -539,6 +586,11 @@ function advance(f: HFull, now: number, lastId: string | null) {
       if (p.sitOut) {
         // שחקן שישב בצד - פולד/צ׳ק אוטומטי
         applyBet(f, p, p.bet === s.currentBet ? { type: 'check' } : { type: 'fold' });
+        lastId = p.id;
+        continue;
+      }
+      // בחר פעולה מראש - משחקים אותה מיד
+      if (runPre(f, p)) {
         lastId = p.id;
         continue;
       }

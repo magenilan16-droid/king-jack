@@ -686,3 +686,15 @@ html[data-nav='in']::view-transition-new(root) {
     animation: none;
   }
 }
+
+/* ---------- טיפ: ז׳טונים עפים ממי שנתן למי שקיבל ---------- */
+.fx-tipchip {
+  animation-duration: 640ms;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.3, 1);
+}
+.fx-chat.fx-tipline {
+  background: var(--brass);
+  color: #1d1408;
+  font-weight: 700;
+  animation: fade 0.25s 0.5s both;
+}

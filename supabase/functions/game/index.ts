@@ -111,6 +111,9 @@ async function notifyTurn(userId: string, room: { id: string; name: string }) {
 
 // סגירת ערב בכסף אמיתי - יוצרים את רשימת החובות (מי מעביר למי)
 async function createDebts(roomId: string) {
+  // בדיקה כפולה: שולחן אימון לעולם לא נכנס לחובות (גם אם המצב הוחלף ברגע האחרון)
+  const { data: rm } = await admin.from('game_rooms').select('money_mode').eq('id', roomId).single();
+  if (rm?.money_mode !== 'real') return;
   const { data: rows } = await admin.from('game_ledger').select('user_id, kind, amount').eq('room_id', roomId);
   const nets = new Map<string, number>();
   for (const r of rows ?? []) {
@@ -185,6 +188,8 @@ const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  // הטלפון זוכר את אישור ה-CORS ל-24 שעות - בלי בקשת "מותר?" נוספת לפני כל מהלך (חוסך ~0.3 שניות)
+  'Access-Control-Max-Age': '86400',
 };
 
 function json(body: unknown, status = 200) {
@@ -598,6 +603,31 @@ Deno.serve(async (req) => {
             .select('id');
           return json({ ok: true, closed, deleted: del?.length ?? 0 });
         }
+        // קיזוז חודשי: כל החובות הפתוחים מתאחדים למינימום העברות. המאזן של כל אחד לא משתנה -
+        // רק מי מעביר למי. החובות הישנים מסומנים "קוזזו", והחדשים מופיעים עם הערה
+        case 'monthlyNet': {
+          const { data: open } = await admin.from('game_debts').select('id, from_user, to_user, amount').eq('paid', false);
+          const rows = (open ?? []) as { id: number; from_user: string | null; to_user: string | null; amount: number }[];
+          if (rows.length < 2) return json({ error: 'אין מה לקזז' }, 400);
+          const nets = new Map<string, number>();
+          for (const d of rows) {
+            const f = d.from_user ?? 'kupa';
+            const t = d.to_user ?? 'kupa';
+            nets.set(f, (nets.get(f) ?? 0) - Number(d.amount));
+            nets.set(t, (nets.get(t) ?? 0) + Number(d.amount));
+          }
+          const transfers = settle([...nets].map(([id, net]) => ({ id, name: id, net: Math.round(net * 100) / 100 })));
+          const fresh = transfers.map((t) => ({ from: t.from === 'kupa' ? null : t.from, to: t.to === 'kupa' ? null : t.to, amount: t.amount }));
+          const months = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+          const d = new Date(Date.now() + 2 * 3600 * 1000);
+          const note = `קיזוז חודשי ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+          const { error } = await admin.rpc('game_apply_netting', { p_ids: rows.map((r) => r.id), p_new: fresh, p_by: userId, p_note: note });
+          if (error) {
+            console.error('monthlyNet', error.message);
+            return json({ error: 'מישהו סימן תשלום בדיוק עכשיו - נסו שוב' }, 409);
+          }
+          return json({ ok: true, before: rows.length, after: fresh.length });
+        }
         case 'settleAll': {
           const { error } = await admin
             .from('game_debts')
@@ -622,6 +652,21 @@ Deno.serve(async (req) => {
       if (!r) return json({ error: 'לא נמצא שולחן פתוח עם הקוד הזה' }, 404);
       roomId = r.id;
       return await mutate(roomId, (full) => ({ effects: joinGame(full, me) }));
+    }
+    // שינוי הגדרות באמצע הערב (רק המארח): בליינדים, קנייה, קניות חוזרות, זמן לתור - ומעבר בין אימון לכסף אמיתי.
+    // המצב בזמן סגירת השולחן הוא שקובע אם הערב נכנס לחובות
+    if (body.op === 'settings') {
+      const { data: room } = await admin.from('game_rooms').select('id, status, money_mode, state').eq('id', roomId).single();
+      if (!room || room.status !== 'open') return json({ error: 'השולחן נסגר' }, 400);
+      if (room.state?.hostId !== userId) return json({ error: 'רק המארח יכול לשנות הגדרות' }, 403);
+      const res = await mutate(roomId, (full) => act(full, userId, { type: 'settings', settings: (body.settings ?? {}) as Record<string, unknown> }, now));
+      if (res.status !== 200) return res;
+      const mode = body.moneyMode === 'demo' || body.moneyMode === 'real' ? body.moneyMode : room.money_mode;
+      if (mode !== room.money_mode) {
+        const { error } = await admin.from('game_rooms').update({ money_mode: mode }).eq('id', roomId).eq('status', 'open');
+        if (error) throw error;
+      }
+      return json({ ok: true, moneyMode: mode });
     }
     if (body.op === 'act') {
       return await mutate(roomId, (full) => {

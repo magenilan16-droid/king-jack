@@ -10,6 +10,7 @@ import {
   round2,
   between,
   botSpeed,
+  isGranny,
 } from './common.ts';
 import { basicStrategy } from './strategy.ts';
 
@@ -305,12 +306,13 @@ export function actBlackjack(f: BJFull, actorId: string, move: BJMove, now: numb
     case 'setBanker': {
       if (actorId !== s.hostId) fail('רק המארח');
       if (s.phase === 'playing') fail('חכו לסוף הסיבוב');
-      if (s.settings.dealerMode !== 'player' && move.playerId) fail('בשולחן הזה המחשב הוא הדילר');
+      // סבתא של תמיר יכולה לחלק בכל שולחן. חבר אנושי כבנק - רק בשולחן "חבר כבנק"
+      if (s.settings.dealerMode !== 'player' && move.playerId && !isGranny(move.playerId)) fail('בשולחן הזה המחשב הוא הדילר');
       if (move.playerId) {
         const b = s.players.find((x) => x.id === move.playerId) ?? fail('לא נמצא');
-        if (b.isBot) fail('בוט לא יכול להיות בנק');
+        if (b.isBot && !isGranny(b.id)) fail('בוט לא יכול להיות בנק');
         b.ready = false;
-        log(s, `${b.name} הוא/היא הבנק עכשיו 🏦`);
+        log(s, isGranny(b.id) ? `${b.name} הדילרית עכשיו 👵🃏` : `${b.name} הוא/היא הבנק עכשיו 🏦`);
       } else log(s, 'הבית הוא הדילר');
       s.bankerId = move.playerId;
       break;
@@ -341,7 +343,8 @@ function startBetting(f: BJFull): LedgerEffect[] {
   let effects: LedgerEffect[] = [];
   for (let i = s.players.length - 1; i >= 0; i--) {
     const p = s.players[i];
-    if (p.leaving || (p.isBot && p.chips < s.settings.minBet)) effects = effects.concat(removePlayer(f, i));
+    // בוט שנגמר לו הכסף קם. סבתא כדילרית נשארת גם במינוס (הבית מכסה אותה)
+    if (p.leaving || (p.isBot && p.chips < s.settings.minBet && p.id !== s.bankerId)) effects = effects.concat(removePlayer(f, i));
   }
   s.phase = 'betting';
   s.turn = null;

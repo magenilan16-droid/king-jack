@@ -21,6 +21,7 @@ import {
   X,
   Sparkles,
   Armchair,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useRoom } from '../lib/useRoom';
 import { gameCall, type Profile } from '../lib/supabase';
@@ -51,6 +52,9 @@ import { InviteSheet } from '../components/InviteSheet';
 import { HandHistory } from '../components/HandHistory';
 import { NightSummary } from '../components/NightSummary';
 import { FxLayer } from '../components/FxLayer';
+import { TipBox } from '../components/TipBox';
+import { TableSettings } from '../components/TableSettings';
+import type { TipEvent } from '../engine/room';
 import { BlackjackView } from './BlackjackView';
 import { HoldemView } from './HoldemView';
 import { preActFired } from '../lib/preAct';
@@ -97,7 +101,7 @@ export function Table({
   const myId = profile.id;
   const { room, hole, ledger, refresh, connected } = useRoom(roomId, myId);
   const { events, send, inject } = useRoomFx(roomId, myId);
-  const [sheet, setSheet] = useState<null | 'menu' | 'settle' | 'chat' | 'invite' | 'rebuy' | 'join' | 'history' | 'emote' | 'night' | 'newsound'>(null);
+  const [sheet, setSheet] = useState<null | 'menu' | 'settle' | 'chat' | 'invite' | 'rebuy' | 'join' | 'history' | 'emote' | 'night' | 'newsound' | 'settings'>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [quip, setQuip] = useState(() => pick(theme.quips));
   const [closedTab, setClosedTab] = useState<'night' | 'settle' | 'hands'>('night');
@@ -115,6 +119,44 @@ export function Table({
     if (m.fx?.kind === 'emote') inject({ kind: 'emote', from: m.id, emoji: m.fx.emoji });
     else if (m.fx?.kind === 'throw') inject({ kind: 'throw', from: m.id, to: m.fx.to, item: m.fx.item });
   });
+  // טיפ חדש בשולחן: הז׳טונים עפים ממי שנתן למי שקיבל, ומי שקיבל מקבל הודעה
+  const tipEv = (s as { tip?: TipEvent } | undefined)?.tip;
+  const lastTip = useRef<number | null>(null);
+  useEffect(() => {
+    if (!tipEv) return;
+    const first = lastTip.current == null;
+    if (lastTip.current === tipEv.n) return;
+    lastTip.current = tipEv.n;
+    if (first) return;
+    inject({ kind: 'tip', from: tipEv.from, to: tipEv.to, amount: tipEv.amount });
+    if (tipEv.to === myId) {
+      const giver = s?.players.find((p) => p.id === tipEv.from);
+      toast(tr(`${giver?.name ?? 'חבר'} נתן/ה לך טיפ ${fmt(tipEv.amount)} 🙏`, `${giver?.name ?? 'A friend'} tipped you ${fmt(tipEv.amount)} 🙏`), 'win');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tipEv?.n]);
+  // המארח שינה הגדרות - כולם מקבלים הודעה (מעבר לכסף אמיתי / אימון בולט במיוחד)
+  const st = s?.settings as Record<string, unknown> | undefined;
+  const settingsKey = st
+    ? JSON.stringify([room?.money_mode, st.baseBb ?? st.bb, st.buyIn, st.maxRebuys, st.turnSeconds, st.blindUpMinutes, st.minBet, st.maxBet, st.dealerMode])
+    : '';
+  const lastSettings = useRef<{ key: string; mode?: string; bb?: unknown } | null>(null);
+  useEffect(() => {
+    if (!settingsKey || !st) return;
+    const prevS = lastSettings.current;
+    lastSettings.current = { key: settingsKey, mode: room?.money_mode, bb: st.baseBb ?? st.bb };
+    if (!prevS || prevS.key === settingsKey || s?.hostId === myId) return;
+    if (prevS.mode !== room?.money_mode)
+      toast(
+        room?.money_mode === 'real'
+          ? tr('השולחן עבר לכסף אמיתי: בסגירה כל הערב נכנס לחובות', 'The table is now real money: the whole night goes into debts at close')
+          : tr('השולחן עבר לאימון: לא נכנס לחובות', 'The table is now practice: not counted in debts'),
+        'win',
+      );
+    else if (prevS.bb !== (st.baseBb ?? st.bb)) toast(tr(`בליינדים חדשים מהיד הבאה: ${st.sb}/${st.bb}`, `New blinds from the next hand: ${st.sb}/${st.bb}`), 'win');
+    else toast(tr('המארח עדכן את הגדרות השולחן', 'The host updated the table settings'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsKey]);
   // מלך הערב: מי הכי ברווח בשולחן הזה (מתעדכן רק בין ידיים)
   const [king, setKing] = useState<string | null>(null);
   const [kingCast, setKingCast] = useState<{ id: string; name: string; k: number } | null>(null);
@@ -267,6 +309,7 @@ export function Table({
   }
 
   const bots = s.players.filter((p) => p.isBot);
+  const grannyP = s.players.find((p) => isGranny(p.id));
   const bj = s.kind === 'blackjack' ? (s as BJState) : null;
   const hd = s.kind === 'holdem' ? (s as HState) : null;
   const themes = allThemes(lang);
@@ -426,6 +469,17 @@ export function Table({
                 {tr(`לשתות ל${displayName(targetP, lang)} את הכסף עם קשית`, `Drink ${displayName(targetP, lang)}'s money with a straw`)}
               </button>
             )}
+            {me && targetP.id !== myId && (
+              <TipBox
+                s={s}
+                myId={myId}
+                name={displayName(targetP, lang)}
+                onTip={async (amount) => {
+                  await act({ type: 'tip', to: targetP.id, amount });
+                  setTarget(null);
+                }}
+              />
+            )}
             <div className="label">{tr('לזרוק משהו', 'Throw something')}</div>
             <div className="throw-grid">
               {THROWABLES.map((it) => (
@@ -534,7 +588,7 @@ export function Table({
         <div className="menu-list">
           <label className="menu-item toggle">
             <span className="mi">
-              <Lightbulb size={19} /> {tr('טיפים', 'Tips')}
+              <Lightbulb size={19} /> {tr('רמזים למשחק', 'Game hints')}
             </span>
             <input type="checkbox" role="switch" checked={tipsOn} onChange={(e) => setTipsOn(e.target.checked)} />
           </label>
@@ -556,6 +610,12 @@ export function Table({
               <Crown size={14} /> {tr('ניהול השולחן', 'Host controls')}
             </div>
             <div className="menu-list">
+              <button className="menu-item" onClick={() => setSheet('settings')}>
+                <span className="mi">
+                  <SlidersHorizontal size={19} /> {tr('הגדרות השולחן', 'Table settings')}
+                </span>
+                <span className="sub">{tr('כסף אמיתי או אימון, בליינדים, קניות', 'Real or practice, blinds, buy-ins')}</span>
+              </button>
               <AsyncButton className="menu-item" onClick={() => act({ type: 'addBot' })}>
                 <span className="mi">
                   <Bot size={19} /> {tr('הוספת בוט', 'Add a bot')}
@@ -566,7 +626,31 @@ export function Table({
                   <span className="mi">
                     <Armchair size={19} /> {tr('להושיב את סבתא של תמיר', "Seat Tamir's Grandma")}
                   </span>
-                  <span className="sub">{tr('זהירה, מדברת הרבה, ולפעמים משתגעת', 'Careful, chatty, and sometimes goes wild')}</span>
+                  <span className="sub">{tr('משחקת כמו כל בוט, ומדברת כמו הועד', 'Plays like any bot, talks like the gang')}</span>
+                </AsyncButton>
+              )}
+              {bj && !s.players.some((p) => isGranny(p.id)) && (
+                <AsyncButton className="menu-item" onClick={() => act({ type: 'addBot', granny: true, dealer: true })}>
+                  <span className="mi">
+                    <Armchair size={19} /> {tr('סבתא של תמיר כדילרית', "Tamir's Grandma as the dealer")}
+                  </span>
+                  <span className="sub">{tr('היא מחלקת, והקופה שלה מכסה את הזכיות', 'She deals, and her bank covers the wins')}</span>
+                </AsyncButton>
+              )}
+              {bj && grannyP && bj.bankerId !== grannyP.id && (
+                <AsyncButton className="menu-item" disabled={bj.phase === 'playing'} onClick={() => act({ type: 'setBanker', playerId: grannyP.id })}>
+                  <span className="mi">
+                    <Armchair size={19} /> {tr('סבתא של תמיר תחלק', "Let Tamir's Grandma deal")}
+                  </span>
+                  <span className="sub">{bj.phase === 'playing' ? tr('אפשר כשהסיבוב נגמר', 'Available when the round ends') : tr('היא תהיה הדילרית', "She'll be the dealer")}</span>
+                </AsyncButton>
+              )}
+              {bj && grannyP && bj.bankerId === grannyP.id && (
+                <AsyncButton className="menu-item" disabled={bj.phase === 'playing'} onClick={() => act({ type: 'setBanker', playerId: null })}>
+                  <span className="mi">
+                    <Armchair size={19} /> {tr('להחזיר את המחשב לדילר', 'Make the computer the dealer again')}
+                  </span>
+                  <span className="sub">{tr('סבתא חוזרת לשבת ולהמר', 'Grandma goes back to betting')}</span>
                 </AsyncButton>
               )}
               {bots.map((b) => (
@@ -587,7 +671,7 @@ export function Table({
                   >
                     <option value="">{tr('המחשב (הבית)', 'The computer (house)')}</option>
                     {bj.players
-                      .filter((p) => !p.isBot)
+                      .filter((p) => !p.isBot || isGranny(p.id))
                       .map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
@@ -643,6 +727,8 @@ export function Table({
           </div>
         )}
       </Sheet>
+
+      {isHost && <TableSettings open={sheet === 'settings'} onClose={() => setSheet(null)} roomId={roomId} s={s} moneyMode={moneyMode} onSaved={refresh} />}
 
       <Sheet open={sheet === 'settle'} onClose={() => setSheet(null)} title={tr('מאזן וחובות', 'Balance & debts')}>
         <Settle room={room} ledger={ledger} moneyMode={moneyMode} />

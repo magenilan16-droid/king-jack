@@ -1031,26 +1031,6 @@ a {
   outline: 2px solid var(--brass-hi);
   outline-offset: 2px;
 }
-/* התור הגיע והפעולה שנבחרה מראש נשלחת */
-.pk-note.pk-auto {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 56px;
-  color: var(--ivory);
-  font-weight: 600;
-}
-.pk-note.pk-auto svg {
-  color: var(--brass-hi);
-}
-.pk-note.pk-auto small {
-  margin-inline-start: 4px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: rgba(243, 237, 224, 0.55);
-}
-
 /* אחרי ניצחון: כפתור הקשית ליד "יד הבאה" */
 .pk-btnrow.with-sip {
   display: flex;

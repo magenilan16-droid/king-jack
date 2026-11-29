@@ -151,8 +151,10 @@ export function HoldemView({
     for (let i = from; i < to; i++) setTimeout(() => sfx.card('place'), (i - from) * 160 + (to === 5 ? 650 : 200));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roK]);
-  const eqOf = (id: string) => (revealing && ro ? ro.eq[id]?.[roK!] : undefined);
-  const eqLead = revealing && ro ? Math.max(...Object.values(ro.eq).map((e) => e[roK!] ?? 0)) : -1;
+  // אחוזי הניצחון מוצגים רק כשעוד יש לפחות 2 קלפים לפתוח. לפני הקלף האחרון - מסתירים, שלא יהרוס את המתח
+  const eqHidden = !revealing || roStages[roK!] >= 4;
+  const eqOf = (id: string) => (!eqHidden && ro ? ro.eq[id]?.[roK!] : undefined);
+  const eqLead = !eqHidden && ro ? Math.max(...Object.values(ro.eq).map((e) => e[roK!] ?? 0)) : -1;
 
   // "מה היה יוצא?" - אחרי שכולם קיפלו, כל אחד יכול להציץ (רק אצלו) בקלפים שהיו יוצאים
   const rabbit = showResult && s.rabbit && s.rabbit.hand === s.handNo && (s.winners[0]?.cat ?? 0) < 0 ? s.rabbit.cards : null;
@@ -322,49 +324,30 @@ export function HoldemView({
     });
   };
 
-  // פעולה מראש. "צ׳ק" ו"קול X" מתבטלים לבד אם מישהו העלה בינתיים (שלא תשווה סכום שלא בחרת).
-  // כל הבחירות מתאפסות ברחוב חדש
-  const [pre, setPre] = useState<{ kind: PreKind; hand: number; phase: string; toCall: number } | null>(null);
-  const [autoMove, setAutoMove] = useState<string | null>(null);
-  const preFor = useRef('');
+  // פעולה מראש: נשלחת לשרת ברגע הבחירה, והשרת משחק אותה ברגע שמגיע התור (בלי לחכות לטלפון).
+  // "צ׳ק" ו"קול X" מתבטלים לבד אם מישהו העלה בינתיים. הכל מתאפס ברחוב חדש
+  const myActs = (s.handLog ?? []).filter((e) => e.id === myId).length;
+  const [pre, setPre] = useState<{ kind: PreKind; hand: number; phase: string; toCall: number; acts: number } | null>(null);
   const canPre = running && !myTurn && !!me && me.inHand && !me.folded && !me.allIn && !me.sitOut && me.chips > 0;
   const midKind: PreKind = toCall === 0 ? 'check' : 'call';
   const togglePre = (kind: PreKind) => {
     vibrate(8);
-    setPre((cur) => (cur?.kind === kind ? null : { kind, hand: s.handNo, phase: s.phase, toCall }));
+    const next = pre?.kind === kind ? null : { kind, hand: s.handNo, phase: s.phase, toCall, acts: myActs };
+    setPre(next);
+    preActFired.at = Date.now();
+    act({ type: 'pre', kind: next?.kind ?? null, toCall }).catch((e) => {
+      setPre(null);
+      toast((e as Error).message, 'error');
+    });
   };
-  useEffect(() => {
-    if (!myTurn) setAutoMove(null);
-  }, [myTurn]);
+  // הסימון על המסך נעלם כשהשרת כבר שיחק אותו, או כשהוא כבר לא רלוונטי
   useEffect(() => {
     if (!pre) return;
     const exact = pre.kind === 'check' || pre.kind === 'call';
-    if (pre.hand !== s.handNo || pre.phase !== s.phase || !me || !me.inHand || me.folded || me.allIn || (exact && pre.toCall !== toCall)) {
-      setPre(null);
-      return;
-    }
-    if (!myTurn) return;
-    const key = `${s.handNo}:${s.phase}:${s.handLog?.length ?? 0}`;
-    if (preFor.current === key) return;
-    preFor.current = key;
-    const L = theme.labels;
-    const [move, label]: [{ type: string }, string] =
-      toCall === 0
-        ? [{ type: 'check' }, L.check]
-        : pre.kind === 'checkfold'
-          ? [{ type: 'fold' }, L.fold]
-          : toCall >= me.chips
-            ? [{ type: 'allin' }, L.allin]
-            : [{ type: 'call' }, `${L.call} ${fmt(toCall)}`];
-    preActFired.at = Date.now();
-    setPre(null);
-    setAutoMove(label);
-    doAct(move).catch((e) => {
-      setAutoMove(null);
-      toast((e as Error).message, 'error');
-    });
+    const stale = myTurn || myActs !== pre.acts || pre.hand !== s.handNo || pre.phase !== s.phase || !me || !me.inHand || me.folded || me.allIn || (exact && pre.toCall !== toCall);
+    if (stale) setPre(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pre, myTurn, s.handNo, s.phase, toCall, me?.inHand, me?.folded, me?.allIn]);
+  }, [pre, myTurn, myActs, s.handNo, s.phase, toCall, me?.inHand, me?.folded, me?.allIn]);
 
   useEffect(() => {
     prevBoard.current = { hand: s.handNo, len: board.length };
@@ -643,14 +626,7 @@ export function HoldemView({
           </div>
         )}
 
-        {myTurn && me && autoMove && (
-          <div className="pk-note pk-auto" role="status">
-            <Check size={16} strokeWidth={3} aria-hidden="true" /> {autoMove}
-            <small>{tr('נבחר מראש', 'Pre-selected')}</small>
-          </div>
-        )}
-
-        {myTurn && me && !autoMove && (
+        {myTurn && me && (
           <>
             <TurnBar deadline={s.turnDeadline} total={total} roomId={roomId} mine />
             <div className="pk-hintrow">

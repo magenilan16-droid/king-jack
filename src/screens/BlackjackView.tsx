@@ -20,7 +20,7 @@ import { vibrate } from '../lib/prefs';
 import { useTween, flyChips, chipBurst } from '../lib/motion';
 import { useBotKick } from '../lib/useBotKick';
 import { Crown } from 'lucide-react';
-import { MAX_STRIKES, turnMs } from '../engine/common';
+import { MAX_STRIKES, turnMs, isGranny } from '../engine/common';
 
 type Act = (move: Record<string, unknown>) => Promise<void>;
 type Size = 'xs' | 'sm' | 'md' | 'lg';
@@ -227,7 +227,9 @@ export function BlackjackView({
         <div className="bk-dealer">
           <div className="bk-dealer-id">
             {banker && <Avatar name={banker.name} emoji={banker.avatar} bot={banker.isBot} size={26} />}
-            <span dir="auto">{banker ? `${tr('הבנק', 'Bank')}: ${displayName(banker, lang)}` : theme.labels.dealer}</span>
+            <span dir="auto">
+              {banker ? (isGranny(banker.id) ? tr(`הדילרית: ${displayName(banker, lang)}`, `Dealer: ${displayName(banker, lang)}`) : `${tr('הבנק', 'Bank')}: ${displayName(banker, lang)}`) : theme.labels.dealer}
+            </span>
             {banker && <b>{fmt(banker.chips)}</b>}
           </div>
           <div className="bk-dealer-hand">

@@ -14,7 +14,9 @@ export type FxEvent =
   | { kind: 'showme'; id: string; from: string; to: string; hand: number }
   | { kind: 'sound'; id: string; from: string; path: string; label: string }
   // "שותה לך את הכסף עם קשית": כוס ענקית על מי שהפסיד, והז׳טונים שלו נשאבים במקש אל מי ששותה
-  | { kind: 'sip'; id: string; from: string; to: string };
+  | { kind: 'sip'; id: string; from: string; to: string }
+  // טיפ: ז׳טונים עפים ממי שנתן למי שקיבל (נוצר מהמצב של השולחן, כל טלפון מציג לבד)
+  | { kind: 'tip'; id: string; from: string; to: string; amount: number };
 
 type FxInput =
   | { kind: 'throw'; to: string; item: string }
@@ -67,6 +69,10 @@ export function useRoomFx(roomId: string, myId: string) {
         setTimeout(() => sfx.chips(4, seatPan(e.from)), 1500);
         if (e.to === myId) vibrate([30, 40, 30, 40, 30, 40, 30, 40, 160]);
         else if (e.from === myId) setTimeout(() => vibrate([40, 30, 80]), 1500);
+      } else if (e.kind === 'tip') {
+        sfx.chips(3, seatPan(e.from));
+        setTimeout(() => sfx.chipStack(seatPan(e.to)), 650);
+        if (e.to === myId) setTimeout(() => vibrate([40, 30, 80]), 650);
       } else if (e.kind === 'emote') {
         if (e.emoji === '🥤') sfx.slurp(seatPan(e.from), seatPan(e.from), 0.6);
         else sfx.pop(seatPan(e.from));
@@ -100,7 +106,7 @@ export function useRoomFx(roomId: string, myId: string) {
   );
 
   // אפקט מקומי בלבד (לא נשלח לאחרים) - למשל אימוג׳י של בוט שהגיע עם הודעה, שכל טלפון מציג בעצמו
-  const inject = useCallback((e: { kind: 'emote'; from: string; emoji: string } | { kind: 'throw'; from: string; to: string; item: string }) => {
+  const inject = useCallback((e: { kind: 'emote'; from: string; emoji: string } | { kind: 'throw'; from: string; to: string; item: string } | { kind: 'tip'; from: string; to: string; amount: number }) => {
     add({ ...e, id: Math.random().toString(36).slice(2) } as FxEvent);
   }, [add]);
 

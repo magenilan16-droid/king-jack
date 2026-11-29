@@ -1,5 +1,5 @@
 // שכבה אחידה מעל שני המשחקים - השרת קורא רק לפונקציות כאן
-import { type PlayerBase, type LedgerEffect, fail, BOT_NAMES, BOT_AVATARS, GRANNY_NAME, GRANNY_AVATAR, isGranny, cashoutEffects } from './common.ts';
+import { type PlayerBase, type LedgerEffect, fail, BOT_NAMES, BOT_AVATARS, GRANNY_NAME, GRANNY_AVATAR, isGranny, cashoutEffects, round2 } from './common.ts';
 import {
   type BJFull,
   type BJMove,
@@ -48,7 +48,9 @@ export const voicePathOk = (path: string, userId: string) =>
 export type RoomMove =
   | { type: 'rebuy'; amount: number }
   | { type: 'leave' }
-  | { type: 'addBot'; granny?: boolean }
+  | { type: 'addBot'; granny?: boolean; dealer?: boolean }
+  | { type: 'tip'; to: string; amount: number }
+  | { type: 'settings'; settings: Record<string, unknown> }
   | { type: 'removeBot'; botId: string }
   | { type: 'chat'; text: string }
   | { type: 'voice'; path: string; dur: number }
@@ -90,6 +92,97 @@ export function rebuysLeft(pub: Full['pub'], playerId: string): number | null {
   const max = (pub.settings as { maxRebuys?: number | null }).maxRebuys;
   if (max == null) return null;
   return Math.max(0, max - Math.max(0, (pub.buyCount?.[playerId] ?? 1) - 1));
+}
+
+// הטיפ האחרון בשולחן - כל טלפון מציג את הז׳טונים עפים ממי שנתן למי שקיבל
+export interface TipEvent {
+  n: number;
+  from: string;
+  to: string;
+  amount: number;
+}
+
+// טיפ לחבר: ז׳טונים עוברים ממני אליו. רק מז׳טונים שלא במשחק כרגע (אחרי פולד / בין ידיים),
+// ומי שמקבל באמצע יד - הז׳טונים נכנסים לו ביד הבאה (שלא ישנה את ההימורים באמצע)
+function giveTip(f: Full, fromId: string, toId: string, raw: number, now: number) {
+  void now;
+  const pub = f.pub;
+  const me = pub.players.find((p) => p.id === fromId) ?? fail('אתה לא בשולחן');
+  const to = pub.players.find((p) => p.id === toId) ?? fail('השחקן כבר לא בשולחן');
+  if (to.id === me.id) fail('אי אפשר לתת טיפ לעצמך');
+  const amount = Math.floor(Number(raw));
+  if (!Number.isFinite(amount) || amount < 1) fail('סכום לא תקין');
+  if (pub.kind === 'holdem') {
+    const running = pub.phase !== 'waiting' && pub.phase !== 'showdown';
+    const hm = me as HFull['pub']['players'][number];
+    const ht = to as HFull['pub']['players'][number];
+    if (running && hm.inHand && !hm.folded) fail('אפשר לתת טיפ אחרי פולד או בין ידיים');
+    if (amount > hm.chips) fail('אין לך מספיק ז׳טונים');
+    hm.chips -= amount;
+    if (running && ht.inHand && !ht.folded) ht.pending += amount;
+    else ht.chips += amount;
+  } else {
+    if (pub.phase === 'playing') fail('אפשר לתת טיפ בין סיבובים');
+    if (amount > me.chips) fail('אין לך מספיק ז׳טונים');
+    me.chips = round2(me.chips - amount);
+    to.chips = round2(to.chips + amount);
+    const bm = me as BJFull['pub']['players'][number];
+    if (bm.bet > bm.chips) bm.bet = Math.max(pub.settings.minBet, Math.floor(bm.chips));
+  }
+  const p = pub as typeof pub & { tip?: TipEvent; log: string[] };
+  p.tip = { n: (p.tip?.n ?? 0) + 1, from: me.id, to: to.id, amount };
+  p.log.push(`${me.name} נתן/ה טיפ ${amount} ל${to.name} 🙏`);
+  if (p.log.length > 30) p.log.splice(0, p.log.length - 30);
+}
+
+// שינוי הגדרות באמצע הערב (רק המארח). בליינדים חדשים נכנסים מהיד הבאה, קנייה - מהקנייה הבאה
+const clampNum = (v: unknown, min: number, max: number) => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
+};
+export function applySettings(f: Full, patch: Record<string, unknown>) {
+  const pub = f.pub;
+  const st = pub.settings as unknown as Record<string, unknown>;
+  const buyIn = clampNum(patch.buyIn, 1, pub.kind === 'blackjack' ? 1e6 : 1e7);
+  if (buyIn != null) st.buyIn = buyIn;
+  const turn = clampNum(patch.turnSeconds, 15, 180);
+  if (turn != null) st.turnSeconds = turn;
+  if ('maxRebuys' in patch) st.maxRebuys = patch.maxRebuys === null ? null : (clampNum(patch.maxRebuys, 0, 20) ?? st.maxRebuys);
+  if (pub.kind === 'holdem') {
+    const hs = pub.settings;
+    const up = clampNum(patch.blindUpMinutes, 0, 120);
+    const bb = clampNum(patch.bb, 2, 1e5);
+    let restart = false;
+    if (bb != null && bb !== hs.bb) {
+      hs.bb = bb;
+      hs.sb = Math.max(1, Math.floor(bb / 2));
+      restart = true;
+    }
+    if (up != null && up !== (hs.blindUpMinutes ?? 0)) {
+      hs.blindUpMinutes = up;
+      restart = true;
+    }
+    // מבנה בליינדים חדש: סופרים את הרמות מההתחלה, מהבליינדים הנוכחיים
+    if (restart) {
+      hs.baseBb = hs.bb;
+      pub.blindLevel = 0;
+      pub.levelStartedAt = null;
+    }
+  } else {
+    const bs = pub.settings;
+    const minBet = clampNum(patch.minBet, 1, 1e4);
+    if (minBet != null) bs.minBet = minBet;
+    const maxBet = clampNum(patch.maxBet, 1, 1e6);
+    if (maxBet != null) bs.maxBet = maxBet;
+    if (bs.maxBet < bs.minBet) bs.maxBet = bs.minBet;
+    if (patch.dealerMode === 'house' || patch.dealerMode === 'player') {
+      bs.dealerMode = patch.dealerMode;
+      // חזרה לדילר של המחשב: חבר שהיה הבנק חוזר להמר (סבתא של תמיר יכולה להישאר הדילרית)
+      if (bs.dealerMode === 'house' && pub.bankerId && !isGranny(pub.bankerId) && pub.phase !== 'playing') pub.bankerId = null;
+    }
+    for (const p of pub.players) if (p.bet < bs.minBet) p.bet = bs.minBet;
+    for (const p of pub.players) if (p.bet > bs.maxBet) p.bet = bs.maxBet;
+  }
 }
 
 // אפשר לקנות שוב רק כשנגמרו הז׳טונים
@@ -188,7 +281,10 @@ function actInner(f: Full, actorId: string, move: RoomMove, now: number): { effe
       if (move.granny) {
         if (pub.players.some((p) => isGranny(p.id))) fail('סבתא כבר יושבת בשולחן');
         const granny: PlayerBase = { id: 'bot-granny' + Math.random().toString(36).slice(2, 6), name: GRANNY_NAME, avatar: GRANNY_AVATAR, isBot: true, chips: 0 };
-        return { effects: joinGame(f, granny, pub.settings.buyIn) };
+        const effects = joinGame(f, granny, pub.settings.buyIn);
+        // בבלאק ג׳ק אפשר להושיב אותה ישר כדילרית
+        if (move.dealer && pub.kind === 'blackjack') actBlackjack(f as BJFull, actorId, { type: 'setBanker', playerId: granny.id }, now);
+        return { effects };
       }
       const used = new Set(pub.players.map((p) => p.name));
       const i = BOT_NAMES.findIndex((n) => !used.has(n));
@@ -201,6 +297,17 @@ function actInner(f: Full, actorId: string, move: RoomMove, now: number): { effe
         chips: 0,
       };
       return { effects: joinGame(f, bot, pub.settings.buyIn) };
+    }
+    case 'tip':
+      giveTip(f, actorId, String(move.to ?? ''), Number(move.amount), now);
+      return { effects: [] };
+    case 'settings': {
+      if (actorId !== pub.hostId) fail('רק המארח יכול לשנות הגדרות');
+      applySettings(f, (move.settings ?? {}) as Record<string, unknown>);
+      const p = pub as typeof pub & { log: string[] };
+      p.log.push('המארח עדכן את הגדרות השולחן ⚙️');
+      if (p.log.length > 30) p.log.splice(0, p.log.length - 30);
+      return { effects: [] };
     }
     case 'removeBot': {
       if (actorId !== pub.hostId) fail('רק המארח');

@@ -93,6 +93,22 @@ export function FxLayer({ events, chatBubble }: { events: FxEvent[]; chatBubble:
             </span>
           );
         }
+        if (e.kind === 'tip') {
+          const a = centerOf(e.from);
+          const b = centerOf(e.to);
+          if (!a || !b) return null;
+          const style = { '--x0': `${a.x}px`, '--y0': `${a.y}px`, '--x1': `${b.x}px`, '--y1': `${b.y}px` } as CSSProperties;
+          return (
+            <span key={e.id}>
+              {Array.from({ length: 6 }).map((_, i) => (
+                <span key={i} className="fx-sipchip fx-tipchip" style={{ ...style, '--d': `${i * 70}ms` } as CSSProperties} />
+              ))}
+              <span className="fx-chat fx-tipline" style={{ left: Math.min(Math.max(b.x, 70), window.innerWidth - 70), top: b.y - 34 }} dir="auto">
+                {en ? `Tip +${e.amount}` : `טיפ +${e.amount}`}
+              </span>
+            </span>
+          );
+        }
         if (e.kind === 'emote') {
           const a = centerOf(e.from);
           if (!a) return null;
